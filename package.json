@@ -1,6 +1,6 @@
 {
   "name": "prnlb-tampermonkey-mobile",
-  "version": "0.2.0",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "description": "Mobile-first Pornolab topic image userscript",
@@ -12,5 +12,8 @@
     "check": "node scripts/check.mjs",
     "test": "node --test",
     "preview": "node scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.15"
   }
 }

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Mobile topics · Synthetic forum fixture</title>
+<style>body{font:16px system-ui;padding:20px}table{width:1100px;border-collapse:collapse}td,th{border:1px solid #ccc;padding:12px}button{min-height:44px}</style></head>
+<body><h1>Original forum page (synthetic)</h1><p>The reader opens automatically. Use Original page to return here. All images and topic responses are local simulations.</p>
+<label><input id="network-error" type="checkbox" checked> Simulate topic 3 request failure</label><p>Topic 4 is empty; topic 5 has a broken preview. Scroll quickly or close the reader during loading to check cancellation. Switch Compact rows / Large previews and filter by words or metadata.</p>
+<a href="?f=10">1</a> <a href="?f=10&start=30">2</a> <a href="?f=10&start=60">Next →</a>
+<table class="forumline forum"><thead><tr><th>Icon</th><th>Topic</th><th>Size</th><th>Seeds</th><th>Peers</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="fixture-checks" role="status"></p><script type="module">
+import { createTopicList } from '../src/topicList.js';
+import { discoverTopics } from '../src/topicData.js';
+const titles = [
+  'A long topic title with release details, subtitles and enough words to wrap naturally on a small mobile screen',
+  'Кириллический заголовок — проверка длинных названий на мобильном экране',
+  'Retry example: simulated network failure', 'Empty opening post: no images', 'Broken thumbnail: screenshot button still works',
+  'Landscape contact sheet', 'Portrait image collection', 'Additional topic for lazy loading',
+  'AReallyLongUnbrokenFilenameThatMustWrapWithoutMakingTheCardWiderThanTheScreen_1080p_2026',
+  'Last topic on this sample page',
+];
+const classes = ['torTopic', 'med tLink', 'topictitle'];
+for (const [i, title] of titles.entries()) {
+  const row = document.createElement('tr');
+  row.innerHTML = `<td><a href="viewtopic.php?t=${i + 1}&start=30#p99">↪</a></td><td><a class="${classes[i % 3]}" href="viewtopic.php?t=${i + 1}"></a><br><a href="viewforum.php?f=10">Sample category</a></td><td class="tor-size">1.4 GB</td><td class="seedmed">${12 + i}</td><td class="leechmed">3</td>`;
+  row.querySelector('.' + classes[i % 3].split(' ')[0]).textContent = title;
+  document.querySelector('#rows').append(row);
+}
+const base = 'https://pornolab.net/forum/viewforum.php?f=10';
+const valid = discoverTopics(document, base).length === 10;
+document.querySelector('#fixture-checks').textContent = valid ? 'Topic discovery: PASS (10 titles, excluding reply icons)' : 'Topic discovery: FAIL';
+if (!valid) throw new Error('Topic fixture discovery failed');
+const local = name => new URL(name, location.href).href;
+const list = createTopicList({ base, viewerOptions: { resolve: async () => null }, loadTopic: (url, signal) => new Promise((resolve, reject) => {
+  const id = Number(new URL(url).searchParams.get('t'));
+  const fail = document.querySelector('#network-error').checked;
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', cancel);
+    if (id === 3 && fail) { reject(new Error('Simulated request failure')); return; }
+    const images = id === 4 ? [] : [id === 5 ? 'missing.jpg' : id % 2 ? 'portrait.svg' : 'landscape.svg', 'placeholder.svg'].map(name => ({ previewUrl: local(name), sourceUrl: local(name), alt: 'Synthetic topic image' }));
+    resolve({ images });
+  }, 1000);
+  function cancel() { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')); }
+  signal.addEventListener('abort', cancel, { once: true });
+}) });
+// Keep fixture title/page links from navigating to real forum topic IDs.
+document.querySelector('#prnlb-mobile-list').shadowRoot.addEventListener('click', event => {
+  const anchor = event.composedPath().find(node => node instanceof HTMLAnchorElement);
+  if (anchor && new URL(anchor.href).origin === 'https://pornolab.net') {
+    event.preventDefault();
+    document.querySelector('#prnlb-mobile-list').shadowRoot.querySelector('.summary').textContent = `Fixture navigation disabled: ${new URL(anchor.href).pathname}`;
+  }
+}, { capture: true });
+window.addEventListener('pagehide', list.suspend);
+window.addEventListener('pageshow', event => { if (event.persisted) list.resume(); });
+</script></body></html>

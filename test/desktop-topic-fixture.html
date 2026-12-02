@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=980, initial-scale=0.4"><title>PRNLB Mobile Viewer fixture</title>
+<style>body{font:16px/1.6 system-ui;margin:0;background:#eff3f8;color:#17273b;padding:24px}main{max-width:720px;margin:auto}article{padding:20px;background:white;border:1px solid #ccd4e0;border-radius:12px;margin:20px 0}article img{width:90px}button{padding:12px;margin:4px} .spacer{height:500px}</style></head>
+<body><main><h1>Desktop-viewport topic fixture</h1><p><a href="./list-fixture.html">Open mobile topic-list fixture</a></p><p>Desktop-scaled forum simulation: open on a phone. The launcher should remain readable; opening the carousel should reset to device-width scaling, and closing should restore this page.</p>
+<label><input id="fail-full" type="checkbox"> Simulate full-size failure</label><br>
+<button id="empty">Use empty first post</button><button id="reset">Restore images</button><p id="checks" role="status"></p>
+<div class="spacer">Scroll restoration check: scroll past this block.</div>
+<article><h2>Opening post</h2><div class="post-user-message" id="post">
+<a href="./portrait.svg"><var class="postImg" title="./portrait.svg"><img src="./thumbnail.svg" alt="Portrait test image"></var></a>
+<img src="./landscape.svg" alt="Landscape test image">
+<var class="postImg" title="./placeholder.svg"></var>
+<img src="./missing.jpg" alt="Broken image example">
+<img src="./landscape.svg" alt="Duplicate, excluded">
+<a href="https://example.com/">Unrelated link, excluded</a>
+</div></article>
+<article><h2>Reply (excluded)</h2><div class="post-user-message"><img src="./reply.svg" alt="Reply image"></div></article>
+<div class="spacer">More page content</div></main>
+<script type="module">
+import { extractImages } from '../src/extract.js';
+import { createViewer } from '../src/carousel.js';
+const post = document.querySelector('#post');
+const original = post.innerHTML;
+const checks = document.querySelector('#checks');
+const images = extractImages();
+const valid = images.length === 4 && images[0].previewUrl.endsWith('/thumbnail.svg') && images[2].previewUrl.endsWith('/placeholder.svg') && !images.some(image => image.previewUrl.endsWith('/reply.svg'));
+checks.textContent = valid ? 'Browser extraction checks: PASS (4 unique first-post images)' : 'Browser extraction checks: FAIL';
+if (!valid) throw new Error('Fixture extraction failed');
+// This adapter exercises the real progressive slide lifecycle with local assets.
+// Production host parsing is separately covered by resolve.test.js.
+createViewer(() => extractImages(), { resolve: (item, signal) => new Promise((resolve, reject) => {
+  const fail = document.querySelector('#fail-full').checked;
+  const timer = setTimeout(() => {
+    signal.removeEventListener('abort', cancel);
+    resolve(item.sourceUrl !== item.previewUrl ? (fail ? new URL('./missing-full.jpg', location.href).href : item.sourceUrl) : null);
+  }, 1200);
+  function cancel() { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')); }
+  signal.addEventListener('abort', cancel, { once: true });
+}) });
+document.querySelector('#empty').onclick = () => { post.replaceChildren(); };
+document.querySelector('#reset').onclick = () => { post.innerHTML = original; };
+</script></body></html>

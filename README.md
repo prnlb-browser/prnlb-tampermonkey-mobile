@@ -1,10 +1,24 @@
 # PRNLB Mobile Viewer
 
-A mobile-first userscript for viewing images from Pornolab topic pages in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
+A mobile-first userscript for browsing Pornolab topic lists and viewing topic images in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## Current release: full-size topic screenshots (0.2.0)
+## Current release: mobile topic lists (0.3.4)
 
-Tap **Show screenshots** on a topic page to open a full-screen preview carousel. Swipe left/right or use the large Previous/Next controls. A counter tracks your position. Close returns you to the same place in the topic. The viewer supports portrait/landscape layouts, display safe areas, keyboard navigation, image loading/error feedback, and an explicit link to open the source image page.
+On forum, tracker, and supported search-result pages, the script opens **Browse topics**, a dedicated full-screen mobile list. The original forum page stays available through **Original page**; tap **Browse topics** to reopen the reader. Pages without recognized topic-title rows stay unchanged.
+
+- **Compact rows by default:** a contained thumbnail beside a fully wrapped title, size/seed/peer/category badges when available, and separate 46px screenshot/open-topic controls. Reply icons are excluded from title discovery. Duplicate topic links become one card.
+- **Large previews:** switch to a stacked image-first card layout when you want to inspect the pictures while scrolling. No hover interactions or horizontal table scrolling are needed.
+- **Filter this page:** instantly match titles and metadata on the current page. This is a local filter, not a server search. Use Original page for the forum's search, sorting, and tracker controls.
+- **Lazy preview loading:** fetch nearby topics with your existing forum login, use at most two requests at once, cancel jobs when cards scroll away or the reader closes, and retain up to 40 topic responses in a memory cache. Preview cards use embedded thumbnails; full-size resolution runs only inside the screenshot carousel.
+- **Screenshots:** tap the preview or Screenshots to open that topic's images over the list. Closing the carousel returns focus and preserves your place in the list. Unloaded cards can be opened directly; their request takes priority over queued previews.
+- **Pagination:** actual page links from the same forum/search state appear below the cards; they navigate normally. The reader opens again on the destination page. Pagination isn't synthesized when the page doesn't expose suitable links.
+- **Empty/error handling:** distinguish no images, broken preview images, and a failed topic request. Retry failed topic requests or open the topic normally. A missing login/post isn't treated as an empty image gallery.
+
+The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; no preferences are persisted yet.
+
+## Full-size topic screenshots
+
+Tap **Show screenshots** on a topic page to open a full-screen preview carousel. Swipe left/right or use the large Previous/Next controls. A counter tracks your position. Close returns you to the same place in the topic. The topic launcher compensates for the forum’s desktop zoom-out, so it keeps its touch size without changing the topic layout. Opening the carousel temporarily applies a device-width viewport; closing restores the original viewport. Nested carousels preserve the list’s mobile scaling. The viewer supports portrait/landscape layouts, display safe areas, keyboard navigation, image loading/error feedback, and an explicit link to open the source image page.
 
 The carousel displays the embedded preview immediately, then upgrades the active slide to full size when a supported resolver succeeds. Only the active slide is resolved, so opening a topic does not download every full-size image. A quality label shows **Finding full-size…**, **Full-size**, or **Preview only**. If a full-size image fails to load, the preview stays visible. Navigating to another slide, closing the viewer, or leaving the page aborts outstanding work. The script does not open helper tabs yet.
 
@@ -29,12 +43,16 @@ Host parsers follow the original extension's URL patterns. They are covered by s
 - `src/request.js`: adapt callback-based `GM_xmlhttpRequest` and promise-based `GM.xmlHttpRequest`; enforce HTTP success, abort signals, and a 12-second request deadline. No ordinary cross-origin `fetch` fallback.
 - `src/resolve.js`: narrow host matching, deterministic image mappings, host-specific HTML parsing, validated redirect results, and bounded Fastpic continuation handling. Fetched HTML is never executed or inserted into the page.
 - `src/slide.js`: race-safe progressive display; load the preview and resolve full size in parallel, verify the full-size image before replacement, and prevent callbacks after cancellation. Image loads time out after 15 seconds.
+- `src/viewport.js`: shared mobile viewport leases for nested list/carousel overlays, exact restoration on close, and launcher scale compensation on desktop-sized topic pages. Pinch zoom remains enabled.
 - `src/carousel.js`: isolated Shadow DOM UI, touch/keyboard navigation, focus management, scroll restoration, and viewer lifecycle. Only the current image and its immediate neighbors load into the carousel.
-- `src/main.js`: HTTPS Pornolab topic-page guard, launcher mounting, and page lifecycle cleanup.
+- `src/topicData.js`: discover title rows and same-state pagination, normalize topics to their first page, and fetch/parse the opening post with cookie authentication, a timeout, redirect checks, and declared-charset decoding.
+- `src/topicQueue.js`: two-worker queue, request priority, deduplication, per-card/all-job cancellation, and a 40-entry LRU memory cache.
+- `src/topicList.js`: isolated mobile reader, compact/large cards, local filtering, lazy observation, retry states, pagination, original-page fallback, and per-topic carousel integration.
+- `src/main.js`: HTTPS Pornolab topic/list guards, launcher mounting, and page lifecycle cleanup.
 - `scripts/build.mjs`: dependency-free build that combines the source modules into `dist/prnlb-mobile.user.js`, including userscript metadata. Edit source files and rebuild; do not edit the generated userscript.
 - `test/`: extraction regression tests and a synthetic browser fixture, with no live forum content.
 
-Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script still runs only on HTTPS Pornolab topic pages. Requests start only after opening the carousel. There is at most one active host-page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. The script stores no user data and opens a source tab only when the user taps the source link.
+Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script runs only on HTTPS Pornolab topic, forum, tracker, and search pages. Image-host requests start only after opening the carousel. There is at most one active image-host page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. No user data is persisted; topic responses are cached only in this page’s memory. Topic-list requests use same-origin `fetch` with the existing forum session. The script opens a source tab only when the user taps the source link.
 
 The manager adapter follows [Tampermonkey's API documentation](https://www.tampermonkey.net/documentation.php) and [Safari Userscripts' release API documentation](https://github.com/quoid/userscripts/tree/release/4.x.x#api). The content injection setting allows privileged APIs in Safari Userscripts. If the API or host permission is missing, directly convertible URLs still work; page-based resolution retains the preview.
 
@@ -49,14 +67,15 @@ Use narrow host matches, unique request IDs, validated URL/result data, bounded 
 1. **Topic preview carousel (initial implementation):** topic button, first-post extraction, swipe navigation, accessible controls, source links, safe-area layout, graceful empty/error states, focus/scroll restoration.
 2. **Direct/full-size image resolution (implemented in 0.2.0; mobile/live-host validation pending):** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
 3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab/storage grants and host-page injection matches in addition to the HTTP request grants already used in phase 2.
-4. **Topic-list previews:** forum/tracker/search extraction, lazy loading of visible rows, limited concurrency, caching, and a carousel entry point per topic.
+4. **Topic-list previews (implemented in 0.3.0; live/mobile validation pending):** forum/tracker/search extraction, compact mobile rows and image-first cards, local filtering, pagination, lazy loading, bounded concurrency, caching, retries, and a carousel entry point per topic.
 5. **Preferences and parity:** saved/hidden topics, favorites, persistent settings, and refinements guided by real-device testing.
 
 ## Build and check
 
-Requires Node.js 20 or newer. There are no npm dependencies to install.
+Requires Node.js 20 or newer. The build has no runtime dependencies. Install the development dependency for DOM regression tests with `npm ci`.
 
 ```sh
+npm ci
 npm run build
 npm run check
 npm test
@@ -92,13 +111,15 @@ Enable Tampermonkey in Safari's extension settings, grant access to Pornolab, an
 
 Firefox on iPhone/iPad does not support this Firefox add-on installation path; use Safari there. See [Mozilla's iOS add-on documentation](https://support.mozilla.org/en-US/kb/add-ons-firefox-ios).
 
-## Upgrading from 0.1.0
+## Upgrading
 
-Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 needs new request grants and image-host connection permissions. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. A page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
+Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Replace the metadata header too, otherwise the script will keep running only on topics. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
 
 ## Verification
 
 Run the automated extraction, resolver, request-lifecycle, and progressive-display checks, then serve the local fixture with `npm run preview`. Open `http://localhost:4173/test/fixture.html` in a desktop browser. The fixture imports the source directly and simulates delayed full-size resolution using local synthetic images; it does not require installing the userscript or contacting image hosts. Use the failure toggle to exercise thumbnail fallback. For a phone on the same network, use the computer's LAN address instead of localhost. This server exposes this project's files to the local network; stop it with Ctrl+C when finished.
+
+Open `http://localhost:4173/test/list-fixture.html` for the mobile list fixture. It contains forum/tracker title-link variants, long/Cyrillic titles, metadata, an empty topic, a broken image, and a switch for a failed topic request. Topic responses are simulated with local images; the fixture does not fetch real Pornolab topics. Navigation from the reader to live Pornolab links is disabled in the fixture. Test actual pagination and topic navigation with the installed userscript on Pornolab. Topic 3 starts with simulated failure enabled; turn it off on Original page to check retry recovery.
 
 Manual checks before release:
 
@@ -110,6 +131,10 @@ Manual checks before release:
 - Toggle simulated full-size failure in the fixture and confirm the thumbnail stays visible. Rapidly navigate and close during resolution; no late update should appear.
 - In the installed script, verify Imgbox and Picshick conversion; Fastpic signed URLs; page markup resolution; denied permissions; HTTP failure; timeout; and TurboImageHost human-check fallback.
 - Opening the source page requires a tap; the carousel never opens tabs automatically in this release.
-- Real Firefox Android and Safari iOS: install the generated file, verify logged-in topic pages, touch interactions, rotation, and cleanup after leaving the page.
+- On the list fixture at 320/360/390px widths and in landscape, verify compact/large layouts, title wrapping, large touch targets, no horizontal overflow, filters, pagination display, retries, and empty/broken previews.
+- Open a topic's screenshots from its preview and button, then close and verify list scroll/focus restoration. Original page and Browse topics must restore the right viewport and scroll position.
+- Scroll rapidly, filter while requests are active, and close the reader while a topic loads. Returning must resume correctly without stale results or stuck buttons.
+- On real forum/tracker/search pages, verify recognized titles and metadata, same-state pagination, logged-in fetching, and Back restoring the list. Search forms and sorting stay on Original page.
+- Real Firefox Android and Safari iOS: install the generated file, verify logged-in topics/lists, touch interactions, rotation, and cleanup after leaving the page.
 
 Automated checks and a desktop fixture do not establish real-device or live-host compatibility. Full-size resolution is implemented; automatic host tabs remain planned.

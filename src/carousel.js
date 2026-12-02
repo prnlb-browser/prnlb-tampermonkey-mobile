@@ -1,4 +1,5 @@
 import { showSlide } from './slide.js';
+import { acquireMobileViewport, trackLauncherViewport } from './viewport.js';
 
 const STYLES = `
 :host { all: initial; color-scheme: dark; font: 16px/1.4 system-ui, sans-serif; }
@@ -6,12 +7,14 @@ const STYLES = `
 button, a { font: inherit; -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 3px solid #8ed7ff; outline-offset: 3px; }
-.launcher { position: fixed; z-index: 2147483646; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); min-height: 52px; max-width: calc(100vw - 32px); padding: 12px 20px; border: 1px solid #8bbaff; border-radius: 28px; background: #174ea6; color: white; font-weight: 650; box-shadow: 0 5px 24px #0008; }
+.launcher { position: fixed; z-index: 2147483646; bottom: calc(var(--launcher-bottom, 16px) + env(safe-area-inset-bottom, 0px)); left: calc(var(--launcher-left, 16px) + env(safe-area-inset-left, 0px)); transform: scale(var(--launcher-scale, 1)); transform-origin: bottom left; right: auto; min-height: 46px; max-width: var(--launcher-max-width, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); padding: 10px 14px; font: 15px/1.45 system-ui, sans-serif; border: 1px solid #8bbaff; border-radius: 12px; background: #174ea6; color: white; font-weight: 400; box-shadow: 0 5px 24px #0008; }
 dialog { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #0b1019; color: #f2f6ff; overflow: hidden; overscroll-behavior: contain; }
 dialog::backdrop { background: #0b1019; }
 .layout { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #273346; }
-h2 { font-size: 17px; margin: 0; }
+h2 { font-size: 17px; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+header > div { min-width: 0; }
+.close { flex-shrink: 0; }
 .counter { color: #aebed3; font-size: 14px; }
 .control { min-width: 48px; min-height: 48px; padding: 10px 16px; border: 1px solid #40516a; border-radius: 12px; background: #1b293d; color: white; }
 .control:disabled { opacity: .35; cursor: default; }
@@ -27,7 +30,7 @@ footer { padding: 10px 16px 14px; border-top: 1px solid #273346; }
 @media (max-height: 450px) { header { padding: 4px 12px; } footer { padding: 4px 12px; } .details { margin-top: 0; } .control { min-height: 44px; padding: 6px 12px; } }
 `;
 
-export function createViewer(getImages, { resolve, load } = {}) {
+export function createViewer(getImages, { resolve, load, launcher: showLauncher = true } = {}) {
   const host = document.createElement('div');
   host.id = 'prnlb-mobile-viewer';
   const root = host.attachShadow({ mode: 'open' });
@@ -51,6 +54,10 @@ export function createViewer(getImages, { resolve, load } = {}) {
   const previous = $('.previous');
   const next = $('.next');
   const source = $('.source');
+  launcher.hidden = !showLauncher;
+  const stopTrackingLauncher = showLauncher ? trackLauncherViewport(launcher) : () => {};
+  let releaseViewport = null;
+  let returnFocus = launcher;
   let images = [];
   let index = 0;
   let scrollState = null;
@@ -114,9 +121,10 @@ export function createViewer(getImages, { resolve, load } = {}) {
     scrollState = null;
     document.body.style.cssText = saved.bodyStyle;
     document.documentElement.style.overflow = saved.overflow;
+    releaseViewport?.(); releaseViewport = null;
     window.scrollTo(saved.x, saved.y);
-    launcher.hidden = false;
-    launcher.focus({ preventScroll: true });
+    launcher.hidden = !showLauncher;
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   }
 
   function close() {
@@ -124,11 +132,14 @@ export function createViewer(getImages, { resolve, load } = {}) {
     restore();
   }
 
-  launcher.addEventListener('click', () => {
-    if (dialog.open) return;
-    images = getImages();
+  function open(items = getImages(), { title = 'Screenshots', trigger = launcher } = {}) {
+    if (dialog.open) close();
+    returnFocus = trigger;
+    $('#viewer-title').textContent = title;
+    images = items;
     index = 0;
     scrollState = { x: window.scrollX, y: window.scrollY, bodyStyle: document.body.style.cssText, overflow: document.documentElement.style.overflow };
+    releaseViewport = acquireMobileViewport();
     document.body.style.position = 'fixed';
     document.body.style.top = `-${scrollState.y}px`;
     document.body.style.left = `-${scrollState.x}px`;
@@ -138,10 +149,11 @@ export function createViewer(getImages, { resolve, load } = {}) {
     dialog.showModal();
     render();
     $('.close').focus({ preventScroll: true });
-  });
+  }
+  launcher.addEventListener('click', () => open());
   $('.close').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  dialog.addEventListener('close', restore);
+  dialog.addEventListener('close', () => { if (!dialog.open) restore(); });
   previous.addEventListener('click', () => move(-1));
   next.addEventListener('click', () => move(1));
   dialog.addEventListener('keydown', event => {
@@ -171,5 +183,5 @@ export function createViewer(getImages, { resolve, load } = {}) {
     if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) move(dx < 0 ? 1 : -1);
   }, { passive: true });
   stage.addEventListener('touchcancel', () => { touch = null; }, { passive: true });
-  return { close, destroy() { close(); host.remove(); } };
+  return { open, close, destroy() { close(); stopTrackingLauncher(); host.remove(); } };
 }

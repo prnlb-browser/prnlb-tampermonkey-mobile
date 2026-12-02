@@ -5,8 +5,11 @@ const header = `// ==UserScript==
 // @name         PRNLB Mobile Viewer
 // @namespace    prnlb-mobile-viewer
 // @version      ${pkg.version}
-// @description  Mobile-friendly screenshot previews on Pornolab topic pages
+// @description  Mobile topic cards and full-size screenshot carousels for Pornolab
 // @match        https://pornolab.net/forum/viewtopic.php*
+// @match        https://pornolab.net/forum/viewforum.php*
+// @match        https://pornolab.net/forum/tracker.php*
+// @match        https://pornolab.net/forum/search.php*
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
@@ -17,7 +20,7 @@ const header = `// ==UserScript==
 // @connect      turboimagehost.com
 // @noframes
 // ==/UserScript==`;
-const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'carousel', 'main'].map(async name => {
+const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'topicData', 'topicQueue', 'topicList', 'main'].map(async name => {
   const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
   return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 }));
