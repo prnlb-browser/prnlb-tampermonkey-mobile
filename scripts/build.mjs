@@ -1,0 +1,20 @@
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+const root = new URL('../', import.meta.url);
+const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
+const header = `// ==UserScript==
+// @name         PRNLB Mobile Viewer
+// @namespace    prnlb-mobile-viewer
+// @version      ${pkg.version}
+// @description  Mobile-friendly screenshot previews on Pornolab topic pages
+// @match        https://pornolab.net/forum/viewtopic.php*
+// @run-at       document-idle
+// @grant        none
+// @noframes
+// ==/UserScript==`;
+const modules = await Promise.all(['extract', 'carousel', 'main'].map(async name => {
+  const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
+  return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+}));
+await mkdir(new URL('dist/', root), { recursive: true });
+await writeFile(new URL('dist/prnlb-mobile.user.js', root), `${header}\n\n(() => {\n'use strict';\n${modules.join('\n')}\n})();\n`);
+console.log(`Built dist/prnlb-mobile.user.js (${pkg.version})`);
