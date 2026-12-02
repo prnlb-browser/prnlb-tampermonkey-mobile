@@ -2,7 +2,7 @@
 
 A mobile-first userscript for browsing Pornolab topic lists and viewing topic images in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## Current release: topic sharing and saved topics (0.5.0)
+## Current release: actress catalogue (0.6.1)
 
 On forum, tracker, and supported search-result pages, the script opens **Browse topics**, a dedicated full-screen mobile list. The original forum page stays available through **Original page**; tap **Browse topics** to reopen the reader. Pages without recognized topic-title rows stay unchanged.
 
@@ -16,10 +16,24 @@ On forum, tracker, and supported search-result pages, the script opens **Browse 
 
 The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; hidden/memorized flags and the hide-hidden setting persist through userscript-manager storage.
 
+## Actress catalogue
+
+Open the list's settings icon and select **Actresses**. Settings now has Actresses, Memorized, and Options sections; the hidden-topics list stays removed.
+
+- **Create/edit:** tap New or a catalogue portrait. Enter the primary name, alternate names (one per line or comma-separated), a picture URL, and favorite status. Save persists the record; Cancel discards the draft. Delete asks for confirmation. Duplicate primary/alternate names are rejected to prevent ambiguous matches.
+- **Search:** filter the catalogue by primary name or aliases. Favorites sort first. Each card has a star toggle and a search icon that opens Pornolab's tracker with the actress name.
+- **Cast links:** topic-list previews extract Cast/Starring and supported Russian labels from the opening post. Tap a Cast name to edit an existing primary/alias match, or create a prefilled draft with the topic preview available as its picture. Replies and title-only mentions are excluded from matching.
+- **Highlighting:** catalogue matches get silver styling and favorites gold. Favorites take precedence when several actresses match. Name boundaries and aliases are respected, including non-Latin names. Changes update loaded cards immediately. Turn highlighting off in **Settings → Options**.
+- **Lookup:** Boobpedia and IAFD buttons search the selected provider and fill name, aliases and picture fields. Existing aliases and the queried name are retained. Lookup automatically fetches/caches a returned portrait using the userscript request API, so the preview need not load directly from the forum page. Save waits for that attempt to finish. Review the result, then Save; lookup never saves automatically. A source/search link opens the provider manually when needed.
+- **Pictures:** Apply / resolve uses the existing full-size resolvers and attempts to cache the portrait. Supported caches are PNG/JPEG/GIF/WebP up to 2 MB; unsupported, blocked, or oversized responses leave the image URL usable. Cached images persist as data URLs in manager storage. Image signatures determine the cache MIME type when the host/manager omits or mislabels it; HTML block pages are rejected. Existing uncached IAFD/Boobpedia records also attempt portrait caching when opened for editing; Save keeps the new cache. Manual picture changes clear the previous cache.
+- **Lifecycle:** closing the editor or settings cancels pending lookup/cache requests. A late result cannot change another draft. No provider requests are made until you press its lookup button; catalogue portraits may load from their saved image URLs.
+
+Lookup parsers follow the original extension's Boobpedia API and IAFD markup. These providers may return a CAPTCHA or require a rendered browser page. This release reads HTTP responses and does not open helper tabs; when blocked, use the provider link or edit manually. Provider access and real-device behavior still require live validation. Install the complete new userscript header for the added `boobpedia.com` and `iafd.com` connection permissions.
+
 ## Hide, show, memorize, and settings
 
 - **Topic list:** each card has icon-only bookmark and hide/show buttons. Bookmark toggles membership in Memorized topics; a pressed purple icon marks saved topics. The hide icon marks a topic hidden; hidden cards disappear by default. When hidden cards are visible, the eye icon restores them.
-- **Settings:** the icon immediately left of Original page opens settings. It appears only on the topic list. Turn off **Hide hidden topics** to reveal marked cards. The settings screen lists memorized topics; follow a title or remove a bookmark there. To restore a hidden topic, turn off Hide hidden topics and use the eye icon on its card.
+- **Settings:** the icon immediately left of Original page opens settings. It appears only on the topic list. In Options, turn off **Hide hidden topics** to reveal marked cards. The Memorized section lists saved topics; follow a title or remove a bookmark there. To restore a hidden topic, turn off Hide hidden topics and use the eye icon on its card.
 - **Topic page:** the bottom-left screenshot launcher is replaced by four 48px icon buttons: screenshots, memorize, hide/show, and share. There is no settings button on topics. Hiding marks the topic for exclusion from lists; it does not remove the currently open post.
 - **Share:** the share icon on topic pages and list cards opens the native share sheet when available. It shares only the canonical topic URL, without reply/page/session parameters. If native sharing is unavailable or blocked, it copies the link; if clipboard access is also blocked, a dialog provides a selectable link. Cancelling the share sheet does not copy anything. No additional script permissions are needed. See [Web Share API behavior](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share).
 - **Persistence:** topic flags are keyed by topic ID, so page/reply links share the same state. Titles and the original post-image URL are stored with collection entries. No images are uploaded or stored as files. New list pages and returning to a tab refresh state. Storage belongs to this userscript in this browser/profile; it is separate from the original desktop extension's storage.
@@ -49,7 +63,7 @@ Host parsers follow the original extension's URL patterns. They are covered by s
 ## Architecture
 
 - `src/extract.js`: find the first post, normalize safe HTTP(S) image URLs, preserve source-page links, and deduplicate candidates in document order. No unrelated links or images from replies.
-- `src/request.js`: adapt callback-based `GM_xmlhttpRequest` and promise-based `GM.xmlHttpRequest`; enforce HTTP success, abort signals, and a 12-second request deadline. No ordinary cross-origin `fetch` fallback.
+- `src/request.js`: text/blob resource requests that adapt callback-based `GM_xmlhttpRequest` and promise-based `GM.xmlHttpRequest`; enforce HTTP success, abort signals, and a 12-second request deadline. No ordinary cross-origin `fetch` fallback.
 - `src/resolve.js`: narrow host matching, deterministic image mappings, host-specific HTML parsing, validated redirect results, and bounded Fastpic continuation handling. Fetched HTML is never executed or inserted into the page.
 - `src/slide.js`: race-safe progressive display; load the preview and resolve full size in parallel, verify the full-size image before replacement, and prevent callbacks after cancellation. Image loads time out after 15 seconds.
 - `src/viewport.js`: shared mobile viewport leases for nested list/carousel overlays, exact restoration on close, and launcher scale compensation on desktop-sized topic pages. Pinch zoom remains enabled.
@@ -61,7 +75,12 @@ Host parsers follow the original extension's URL patterns. They are covered by s
 - `src/icons.js`: shared SVG screenshots/bookmark/visibility/settings icons with accessible names and pressed states.
 - `src/topicStore.js`: manager storage adapter, serialized mutations, independent per-topic hidden/memorized keys, persistent hide-hidden preference, and collection metadata.
 - `src/topicActions.js`: four-icon topic toolbar and its scaling, state updates, and carousel entry point.
-- `src/listSettings.js`: list-only settings dialog, hidden-topic visibility checkbox, and memorized-topic management.
+- `src/listSettings.js`: list-only settings dialog, hidden-topic visibility checkbox, memorized-topic management, and actress catalogue integration.
+- `src/cast.js`: line-preserving first-post Cast extraction, name splitting, Unicode boundary matching, and alias lookup.
+- `src/actressStore.js`: per-actress manager storage, normalized aliases, portrait validation, favorites, and the highlight preference.
+- `src/actressLookup.js`: cancellable Boobpedia API and IAFD HTML lookup with provider URL checks.
+- `src/portrait.js`: raster-only portrait caching with size limits and cancellation.
+- `src/actressPanel.js`: responsive catalogue, search/favorites, editor, lookup review, and portrait controls.
 - `src/main.js`: HTTPS Pornolab topic/list guards, launcher mounting, and page lifecycle cleanup.
 - `scripts/build.mjs`: dependency-free build that combines the source modules into `dist/prnlb-mobile.user.js`, including userscript metadata. Edit source files and rebuild; do not edit the generated userscript.
 - `test/`: extraction regression tests and a synthetic browser fixture, with no live forum content.
@@ -82,7 +101,7 @@ Use narrow host matches, unique request IDs, validated URL/result data, bounded 
 2. **Direct/full-size image resolution (implemented in 0.2.0; mobile/live-host validation pending):** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
 3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab-management grants and host-page injection matches in addition to the HTTP/storage grants already used.
 4. **Topic-list previews (implemented in 0.3.0; live/mobile validation pending):** forum/tracker/search extraction, compact mobile rows and image-first cards, local filtering, pagination, lazy loading, bounded concurrency, caching, retries, and a carousel entry point per topic.
-5. **Preferences and parity (partially implemented in 0.4.0):** hidden/memorized topics, persistent hide-hidden settings, collection management, and four-icon topic actions are implemented. Favorites and other desktop parity remain future work.
+5. **Preferences and parity (partially implemented in 0.4.0):** hidden/memorized topics, persistent hide-hidden settings, collection management, and four-icon topic actions are implemented. The actress catalogue, aliases, portraits, favorites, provider lookup, Cast links, and highlight preference are implemented in 0.6.0. Further desktop parity remains future work.
 
 ## Build and check
 
@@ -127,7 +146,7 @@ Firefox on iPhone/iPad does not support this Firefox add-on installation path; u
 
 ## Upgrading
 
-Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Version 0.4.0 adds manager get/set/delete/list storage grants. Replace the complete metadata header too, and accept the new grants when prompted. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
+Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Version 0.4.0 adds manager get/set/delete/list storage grants. Version 0.6.0 adds `boobpedia.com` and `iafd.com` connection permissions for actress lookup and portraits. Replace the complete metadata header too, and accept the new grants when prompted. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
 
 ## Verification
 
@@ -135,9 +154,14 @@ Run the automated extraction, resolver, request-lifecycle, and progressive-displ
 
 Open `http://localhost:4173/test/list-fixture.html` for the mobile list fixture. It contains forum/tracker title-link variants, long/Cyrillic titles, metadata, an empty topic, a broken image, and a switch for a failed topic request. Topic responses are simulated with local images; the fixture does not fetch real Pornolab topics. Navigation from the reader to live Pornolab links is disabled in the fixture. Test actual pagination and topic navigation with the installed userscript on Pornolab. Topic 3 starts with simulated failure enabled; turn it off on Original page to check retry recovery.
 
-The list fixture supports the settings icon and topic flags with memory-only storage. The desktop-topic fixture shows the real four-icon toolbar with memory-only storage. To verify persistence across reloads, install the generated userscript in a userscript manager.
+The list fixture supports settings, topic flags, synthetic actresses/Cast matches, favorites and simulated provider lookup with memory-only storage. The desktop-topic fixture shows the real four-icon toolbar with memory-only storage. To verify persistence across reloads, install the generated userscript in a userscript manager.
 
 Manual checks before release:
+
+- In Settings → Actresses, create/edit/delete a record, add aliases, mark a favorite, filter by alias, and open its Pornolab search. Reload the installed script to verify persistence.
+- Tap existing/unknown Cast names on topic cards and verify the right editor/draft, silver/gold styling, favorite precedence, and the highlight switch in Options.
+- Verify provider lookup results remain unsaved until Save, aliases merge, direct/paged/blocked provider responses behave clearly, and closing the editor aborts outstanding work. Use the source/search link for human checks.
+- Apply a direct or supported-host portrait, verify cached-image persistence and the 2 MB/type limits, and confirm an unavailable cache retains the picture URL.
 
 - At 360px width and in landscape, button and carousel fit the viewport and safe areas; controls remain easy to tap.
 - Swipe, Previous/Next, counter, first/last boundaries, Close, Escape, and focus trapping work.

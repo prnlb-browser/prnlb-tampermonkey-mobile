@@ -10,7 +10,7 @@ export function abortError() {
 }
 
 /** Callback handles and abortable promises are both supported. No CORS fetch fallback. */
-export function requestHtml(url, { signal, timeoutMs = 12000, request = managerRequest() } = {}) {
+export function requestResource(url, { signal, timeoutMs = 12000, request = managerRequest(), responseType = 'text' } = {}) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(abortError()); return; }
     if (!request) { reject(new Error('Userscript request permission is unavailable')); return; }
@@ -33,17 +33,17 @@ export function requestHtml(url, { signal, timeoutMs = 12000, request = managerR
       if (finished) return;
       if (!(response?.status >= 200 && response.status < 300)) {
         settle(new Error(`Image page returned HTTP ${response?.status ?? "unknown"}`));
-      } else if (typeof response.responseText !== 'string') {
+      } else if (responseType === 'text' && typeof response.responseText !== 'string') {
         settle(new Error('Image page did not return HTML'));
       } else {
-        settle(null, { html: response.responseText, url: response.finalUrl || response.responseURL || url });
+        settle(null, { data: responseType === 'text' ? response.responseText : response.response, url: response.finalUrl || response.responseURL || url });
       }
     }
     signal?.addEventListener('abort', cancel, { once: true });
     // Also enforce a local deadline for managers that ignore their timeout option.
     timer = setTimeout(() => stop(new Error('Image page timed out')), timeoutMs);
     try {
-      handle = request({ method: 'GET', url, responseType: 'text', timeout: timeoutMs,
+      handle = request({ method: 'GET', url, responseType, timeout: timeoutMs,
         onload: loaded, onerror: () => settle(new Error('Image page request failed')),
         ontimeout: () => stop(new Error('Image page timed out')), onabort: () => settle(abortError()) });
       // Promise-style APIs may reject in addition to calling their callbacks.
@@ -51,4 +51,8 @@ export function requestHtml(url, { signal, timeoutMs = 12000, request = managerR
       if (signal?.aborted) cancel();
     } catch (error) { settle(error); }
   });
+}
+
+export function requestHtml(url, options) {
+  return requestResource(url, options).then(response => ({ html: response.data, url: response.url }));
 }

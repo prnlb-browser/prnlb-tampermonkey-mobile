@@ -6,6 +6,8 @@ import { createTopicStore } from './topicStore.js';
 import { setIconButton } from './icons.js';
 import { createListSettings } from './listSettings.js';
 import { bindShareButton } from './share.js';
+import { createActressStore } from './actressStore.js';
+import { castNames, cleanCastName, findActressMatches, findActressByName } from './cast.js';
 
 const LIST_STYLES = `
 :host { all: initial; color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; }
@@ -72,7 +74,7 @@ nav a[aria-current] { background: #174ea6; }
 @media (max-height: 450px) { header { padding: 6px 12px; } .subtitle { display: none; } .tools { margin-top: 4px; } }
 `;
 
-export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {}, store = createTopicStore(), share } = {}) {
+export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {}, store = createTopicStore(), actressStore = createActressStore(), actressOptions = {}, share } = {}) {
   const entries = discoverTopics(doc, base);
   if (!entries.length || document.getElementById('prnlb-mobile-list')) return null;
   const pages = discoverListPages(doc, base);
@@ -93,8 +95,8 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   const cards = new Map();
   setIconButton($('.settings'), 'settings', 'Settings');
   const report = error => { $('.notice').textContent = error?.message || 'Could not save topic'; };
-  const settings = createListSettings({ root, store, trigger: $('.settings'), report, onClose: () => watch() });
-  $('.settings').addEventListener('click', () => { settings.open(); observer?.disconnect(); queue.cancelAll(); });
+  const settings = createListSettings({ root, store, trigger: $('.settings'), report, actressStore, actressOptions, onOpen: () => { observer?.disconnect(); queue.cancelAll(); }, onClose: () => watch() });
+  $('.settings').addEventListener('click', () => settings.open());
   let saved = null;
   let resumeOpen = false;
   let generation = 0;
@@ -115,6 +117,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
       card.button.textContent = count ? `Screenshots (${count})` : 'No screenshots';
       card.button.disabled = card.opening || !count;
       card.status.textContent = count ? `${count} image${count === 1 ? '' : 's'} in opening post` : 'No images in opening post';
+      card.cast = result.cast || ''; renderCast(card);
       card.previewUrl = result.images[0]?.previewUrl || null;
       card.image.hidden = !card.previewUrl;
       card.placeholder.hidden = !!card.previewUrl;
@@ -164,7 +167,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   for (const entry of entries) {
     const article = document.createElement('article');
     article.dataset.url = entry.url;
-    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><div class="flags"><button class="memorize icon-button" type="button" disabled></button><button class="hide-topic icon-button" type="button" disabled></button><button class="share-topic icon-button" type="button"></button></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
+    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><div class="cast"></div><div class="flags"><button class="memorize icon-button" type="button" disabled></button><button class="hide-topic icon-button" type="button" disabled></button><button class="share-topic icon-button" type="button"></button></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
     const title = article.querySelector('h2 a');
     title.textContent = entry.title; title.href = entry.url;
     const link = article.querySelector('.action'); link.href = entry.url;
@@ -173,6 +176,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
       article.querySelector('.meta').append(badge);
     }
     const card = { entry, element: article, state: 'idle', opening: false, imageCount: 0, preview: article.querySelector('.preview'), image: article.querySelector('img'), placeholder: article.querySelector('.preview span'), button: article.querySelector('.shots'), status: article.querySelector('.state'), previewUrl: null };
+    card.cast = '';
     card.pendingFlags = new Set();
     card.memorize = article.querySelector('.memorize'); card.hide = article.querySelector('.hide-topic');
     setIconButton(card.memorize, 'bookmark', 'Memorize topic', false);
@@ -227,13 +231,34 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
     for (const card of cards.values()) { card.opening = false; card.button.disabled = card.preview.disabled = card.state === 'ready' && !card.imageCount; }
     scroll.scrollTop = 0; applyTopicState();
   });
+  function renderCast(card) {
+    const state = actressStore.getSnapshot();
+    const matches = findActressMatches(card.cast, state.items);
+    card.element.classList.toggle('catalogue-match', state.highlight && matches.length > 0);
+    card.element.classList.toggle('favorite-match', state.highlight && matches.some(item => item.isFavorite));
+    const container = card.element.querySelector('.cast'); container.replaceChildren();
+    if (!card.cast) return;
+    const heading = document.createElement('span'); heading.className = 'cast-heading'; heading.textContent = 'Cast';
+    const names = document.createElement('div'); names.className = 'cast-links';
+    for (const visibleName of castNames(card.cast)) {
+      const name = cleanCastName(visibleName); if (!name) continue;
+      const existing = findActressByName(name, state.items);
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'cast-link'; button.textContent = visibleName;
+      button.classList.toggle('is-favorite', state.highlight && !!existing?.isFavorite);
+      button.setAttribute('aria-label', `${existing ? 'Edit actress' : 'Add actress'}: ${name}`);
+      button.addEventListener('click', () => { void settings.openActress(name, card.previewUrl); }); names.append(button);
+    }
+    container.append(heading, names);
+  }
+  const unsubscribeActresses = actressStore.subscribe(() => { for (const card of cards.values()) renderCast(card); });
+  void actressStore.ready().catch(report);
   function applyTopicState() {
     const state = store.getSnapshot();
     const value = ($('input').value || '').trim().toLocaleLowerCase();
     for (const card of cards.values()) {
       const hidden = state.hidden.has(card.entry.url); const memorized = state.memorized.has(card.entry.url);
       card.element.classList.toggle('is-hidden', hidden);
-      card.element.hidden = (state.hideHiddenTopics && hidden) || !`${card.entry.title} ${card.entry.metadata.join(' ')}`.toLocaleLowerCase().includes(value);
+      card.element.hidden = (state.hideHiddenTopics && hidden) || !`${card.entry.title} ${card.entry.metadata.join(' ')} ${card.cast}`.toLocaleLowerCase().includes(value);
       setIconButton(card.memorize, 'bookmark', memorized ? 'Unmemorize topic' : 'Memorize topic', memorized);
       setIconButton(card.hide, hidden ? 'show' : 'hide', hidden ? 'Show topic' : 'Hide topic', hidden);
       card.memorize.disabled = !state.loaded || card.pendingFlags.has(card.memorize);
@@ -244,7 +269,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   }
   const unsubscribeStore = store.subscribe(applyTopicState);
   void store.ready().then(() => { storeSettled = true; applyTopicState(); }).catch(error => { storeSettled = true; report(error); watch(); });
-  const refreshStore = () => { void store.refresh().catch(report); };
+  const refreshStore = () => { void store.refresh().catch(report); void actressStore.refresh().catch(report); };
   window.addEventListener('focus', refreshStore);
 
   function open() {
@@ -256,7 +281,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
     document.documentElement.style.overflow = 'hidden';
     launcher.hidden = true; dialog.showModal();
     for (const card of cards.values()) if (card.previewUrl) { card.image.hidden = false; card.placeholder.hidden = true; card.image.src = card.previewUrl; }
-    applyTopicState(); void store.refresh().catch(report); $('.original').focus({ preventScroll: true });
+    applyTopicState(); refreshStore(); $('.original').focus({ preventScroll: true });
   }
   function restore() {
     settings.close(); viewer.close(); generation++; observer?.disconnect(); queue.cancelAll();
@@ -276,6 +301,6 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   return { open, close,
     suspend() { resumeOpen = dialog.open; close(); },
     resume() { if (resumeOpen) open(); resumeOpen = false; },
-    destroy() { close(); unsubscribeStore(); window.removeEventListener('focus', refreshStore); settings.destroy(); queue.clearCache(); viewer.destroy(); host.remove(); },
+    destroy() { close(); unsubscribeStore(); unsubscribeActresses(); window.removeEventListener('focus', refreshStore); settings.destroy(); queue.clearCache(); viewer.destroy(); host.remove(); },
   };
 }

@@ -26,9 +26,11 @@ const header = `// ==UserScript==
 // @connect      imgbox.com
 // @connect      picshick.com
 // @connect      turboimagehost.com
+// @connect      boobpedia.com
+// @connect      iafd.com
 // @noframes
 // ==/UserScript==`;
-const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'topicData', 'share', 'icons', 'topicStore', 'topicActions', 'listSettings', 'topicQueue', 'topicList', 'main'].map(async name => {
+const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'cast', 'topicData', 'share', 'icons', 'topicStore', 'actressStore', 'portrait', 'actressLookup', 'actressPanel', 'topicActions', 'listSettings', 'topicQueue', 'topicList', 'main'].map(async name => {
   const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
   return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 }));

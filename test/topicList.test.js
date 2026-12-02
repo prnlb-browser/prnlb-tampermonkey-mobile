@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createTopicList } from '../src/topicList.js';
 import { createTopicStore } from '../src/topicStore.js';
+import { createActressStore } from '../src/actressStore.js';
 import { memoryStorage } from '../testSupport/storage.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -23,7 +24,7 @@ test('loaded cards retain original post images and both screenshot controls open
     window.HTMLElement.prototype.close = function () { this.open = false; };
     const original = 'https://thumbs2.imgbox.com/aa/bb/original_t.jpg?token=unchanged';
     let resolutions = 0;
-    list = createTopicList({ base: location.href, store: createTopicStore({ storage: memoryStorage() }),
+    list = createTopicList({ base: location.href, store: createTopicStore({ storage: memoryStorage() }), actressStore: createActressStore({ storage: memoryStorage() }),
       loadTopic: async () => ({ images: [{ previewUrl: original, sourceUrl: 'https://imgbox.com/AbC123', alt: 'Post image' }] }),
       viewerOptions: { resolve: async () => { resolutions++; return null; }, load: async () => {} },
     });
@@ -74,7 +75,7 @@ test('list settings sit left of Original page and icon flags persist, hide and r
     window.HTMLElement.prototype.close = function () { this.open = false; };
     const storage = memoryStorage(); const store = createTopicStore({ storage });
     const shared = [];
-    list = createTopicList({ base: location.href, store, share: async url => { shared.push(url); return 'copied'; }, loadTopic: async () => ({ images: [{ previewUrl: 'https://images.example/post.jpg', sourceUrl: 'https://images.example/post.jpg' }] }) });
+    list = createTopicList({ base: location.href, store, actressStore: createActressStore({ storage }), share: async url => { shared.push(url); return 'copied'; }, loadTopic: async () => ({ images: [{ previewUrl: 'https://images.example/post.jpg', sourceUrl: 'https://images.example/post.jpg' }] }) });
     await store.ready(); await tick();
     const root = document.querySelector('#prnlb-mobile-list').shadowRoot;
     const settings = root.querySelector('.settings');
@@ -89,11 +90,12 @@ test('list settings sit left of Original page and icon flags persist, hide and r
     hide.click(); await tick(); assert.equal(card.hidden, true);
     settings.click(); assert.equal(root.querySelector('.settings-dialog').open, true);
     assert.equal(root.querySelector('.memorized-heading').textContent, 'Memorized topics (1)');
-    const setting = root.querySelector('.setting-toggle'); setting.checked = false; setting.dispatchEvent(new window.Event('change')); await tick();
+    root.querySelector('[data-section="options"]').click();
+    const setting = root.querySelector('.hide-hidden-toggle'); setting.checked = false; setting.dispatchEvent(new window.Event('change')); await tick();
     assert.equal(card.hidden, false); assert.equal(hide.getAttribute('aria-label'), 'Show topic');
     root.querySelector('.settings-close').click(); hide.click(); await tick();
     assert.equal(hide.getAttribute('aria-pressed'), 'false'); assert.equal(store.getSnapshot().hidden.size, 0);
-    settings.click(); root.querySelector('.memorized-topics button').click(); await tick();
+    settings.click(); root.querySelector('[data-section="memorized"]').click(); root.querySelector('.memorized-topics button').click(); await tick();
     assert.equal(memorize.getAttribute('aria-pressed'), 'false'); assert.equal(store.getSnapshot().memorized.size, 0);
   } finally {
     list?.destroy();

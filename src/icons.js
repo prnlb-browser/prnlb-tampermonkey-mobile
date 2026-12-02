@@ -1,4 +1,6 @@
 const ICON_PATHS = {
+  star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l5 5"/>',
   share: '<path d="M12 16V3M7 8l5-5 5 5M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/>',
   screenshots: '<rect x="6" y="3" width="15" height="17" rx="2"/><path d="M3 7v14a1 1 0 0 0 1 1h13M7 16l4-5 3 3 2-2 4 5"/><circle cx="15.5" cy="7.5" r="1.5"/>',
   bookmark: '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4z"/>',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requestHtml, managerRequest } from '../src/request.js';
+import { requestHtml, managerRequest, requestResource } from '../src/request.js';
 const url = 'https://imgbox.com/AbC123';
 const response = { status: 200, responseText: '<img>', finalUrl: url };
 
@@ -69,4 +69,14 @@ test('duplicate callback/promise completion settles only once', async () => {
   } });
   assert.equal(value.html, '<img>');
   await Promise.resolve();
+});
+
+
+test('resource requests preserve a binary portrait blob while retaining abort support', async () => {
+  const blob = new Blob(['a'], { type: 'image/png' });
+  const result = await requestResource(url, { responseType: 'blob', request: details => {
+    assert.equal(details.responseType, 'blob');
+    queueMicrotask(() => details.onload({ status: 200, response: blob, finalUrl: url })); return { abort() {} };
+  } });
+  assert.equal(result.data, blob); assert.equal(result.url, url);
 });

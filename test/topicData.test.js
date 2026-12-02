@@ -46,7 +46,7 @@ test('topic fetch uses cookies, checks redirects and decodes Cyrillic text', asy
     },
     parse: html => { parsed = html; return parsedPost(); },
   });
-  assert.equal(parsed, 'Привет'); assert.deepEqual(data, { images: [] });
+  assert.equal(parsed, 'Привет'); assert.deepEqual(data, { images: [], cast: '' });
 });
 
 test('missing posts, login redirects, HTTP errors, and aborted requests do not yield previews', async () => {

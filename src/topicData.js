@@ -1,5 +1,6 @@
 import { extractImages, safeUrl } from './extract.js';
 import { abortError } from './request.js';
+import { extractTopicCast } from './cast.js';
 
 export function topicPageUrl(value, base) {
   const safe = safeUrl(value, base);
@@ -90,7 +91,7 @@ export async function loadTopicData(value, signal, { fetchPage = fetch, parse = 
     if (controller.signal.aborted) throw abortError();
     const doc = parse(text);
     if (!doc.querySelector('.post-user-message, .post_body')) throw new Error('Topic unavailable or sign-in required');
-    return { images: extractImages(doc, url) };
+    return { images: extractImages(doc, url), cast: extractTopicCast(doc) };
   } catch (error) {
     if (signal?.aborted) throw abortError();
     if (controller.signal.aborted) throw new Error('Topic request timed out');
