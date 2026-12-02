@@ -1,13 +1,15 @@
 {
   "name": "prnlb-tampermonkey-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Mobile-first Pornolab topic image userscript",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check src/extract.js && node --check src/carousel.js && node --check src/main.js && node --check dist/prnlb-mobile.user.js",
+    "check": "node scripts/check.mjs",
     "test": "node --test",
     "preview": "node scripts/preview.mjs"
   }

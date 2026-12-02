@@ -1,3 +1,5 @@
+import { showSlide } from './slide.js';
+
 const STYLES = `
 :host { all: initial; color-scheme: dark; font: 16px/1.4 system-ui, sans-serif; }
 * { box-sizing: border-box; }
@@ -25,7 +27,7 @@ footer { padding: 10px 16px 14px; border-top: 1px solid #273346; }
 @media (max-height: 450px) { header { padding: 4px 12px; } footer { padding: 4px 12px; } .details { margin-top: 0; } .control { min-height: 44px; padding: 6px 12px; } }
 `;
 
-export function createViewer(getImages) {
+export function createViewer(getImages, { resolve, load } = {}) {
   const host = document.createElement('div');
   host.id = 'prnlb-mobile-viewer';
   const root = host.attachShadow({ mode: 'open' });
@@ -36,7 +38,7 @@ export function createViewer(getImages) {
         <header><div><h2 id="viewer-title">Screenshots</h2><div class="counter" aria-live="polite"></div></div><button class="control close" type="button" aria-label="Close screenshots">Close ✕</button></header>
         <div class="stage"><img hidden alt=""><div class="message" role="status"></div></div>
         <footer><div class="navigation"><button class="control previous" type="button">← Previous</button><button class="control next" type="button">Next →</button></div>
-        <div class="details"><span>Swipe to browse · Pinch to zoom</span><a class="source" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></footer>
+        <div class="details"><span class="quality" role="status"></span><a class="source" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></footer>
       </div>
     </dialog>`;
   document.body.append(host);
@@ -52,12 +54,13 @@ export function createViewer(getImages) {
   let images = [];
   let index = 0;
   let scrollState = null;
-  let pendingImage = null;
+  let slideController = null;
   const preloads = new Map();
   let touch = null;
 
   function cancelImage() {
-    if (pendingImage) { pendingImage.onload = null; pendingImage.onerror = null; pendingImage.removeAttribute('src'); pendingImage = null; }
+    slideController?.abort();
+    slideController = null;
   }
 
   function render() {
@@ -70,6 +73,7 @@ export function createViewer(getImages) {
     const current = images[index];
     source.hidden = !current;
     if (!current) {
+      $('.quality').textContent = '';
       source.removeAttribute('href');
       message.textContent = 'No images found in the first post on this page. Try the topic’s first page.';
       return;
@@ -77,21 +81,13 @@ export function createViewer(getImages) {
     source.href = current.sourceUrl;
     image.alt = current.alt;
     message.textContent = 'Loading preview…';
-    const loader = new Image();
-    pendingImage = loader;
-    loader.onload = () => {
-      if (pendingImage !== loader || !dialog.open) return;
-      image.src = current.previewUrl;
-      image.hidden = false;
-      message.textContent = '';
-      pendingImage = null;
-    };
-    loader.onerror = () => {
-      if (pendingImage !== loader || !dialog.open) return;
-      message.textContent = 'Preview could not load. Try opening the source page.';
-      pendingImage = null;
-    };
-    loader.src = current.previewUrl;
+    slideController = new AbortController();
+    void showSlide(current, {
+      signal: slideController.signal, resolve, load,
+      onStatus: text => { $('.quality').textContent = text; },
+      onDisplay: url => { image.src = url; image.hidden = false; message.textContent = ''; },
+      onError: () => { message.textContent = 'Image could not load. Try opening the source page.'; },
+    });
     // Bound speculative loading to the two adjacent previews.
     const neighbors = [images[index - 1]?.previewUrl, images[index + 1]?.previewUrl].filter(Boolean);
     for (const [url, preload] of preloads) {

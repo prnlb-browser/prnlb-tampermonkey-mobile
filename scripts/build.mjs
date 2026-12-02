@@ -8,10 +8,16 @@ const header = `// ==UserScript==
 // @description  Mobile-friendly screenshot previews on Pornolab topic pages
 // @match        https://pornolab.net/forum/viewtopic.php*
 // @run-at       document-idle
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        GM.xmlHttpRequest
+// @inject-into  content
+// @connect      fastpic.org
+// @connect      imgbox.com
+// @connect      picshick.com
+// @connect      turboimagehost.com
 // @noframes
 // ==/UserScript==`;
-const modules = await Promise.all(['extract', 'carousel', 'main'].map(async name => {
+const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'carousel', 'main'].map(async name => {
   const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
   return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 }));

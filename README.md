@@ -2,21 +2,41 @@
 
 A mobile-first userscript for viewing images from Pornolab topic pages in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## First release: topic screenshot previews
+## Current release: full-size topic screenshots (0.2.0)
 
 Tap **Show screenshots** on a topic page to open a full-screen preview carousel. Swipe left/right or use the large Previous/Next controls. A counter tracks your position. Close returns you to the same place in the topic. The viewer supports portrait/landscape layouts, display safe areas, keyboard navigation, image loading/error feedback, and an explicit link to open the source image page.
 
-This release displays images already embedded in the first post, including thumbnails and unloaded `var.postImg` placeholders. It does not yet resolve image-hosting pages to full-size images. Posters and contact sheets may also appear because there is no reliable universal screenshot classification in forum markup. Extraction is limited to the first displayed post; open the topic's first page to view the opening post's images.
+The carousel displays the embedded preview immediately, then upgrades the active slide to full size when a supported resolver succeeds. Only the active slide is resolved, so opening a topic does not download every full-size image. A quality label shows **Finding full-size…**, **Full-size**, or **Preview only**. If a full-size image fails to load, the preview stays visible. Navigating to another slide, closing the viewer, or leaving the page aborts outstanding work. The script does not open helper tabs yet.
+
+Posters and contact sheets may also appear because there is no reliable universal screenshot classification in forum markup. Extraction is limited to the first displayed post; open the topic's first page to view the opening post's images.
+
+### Supported image sources
+
+| Source | Resolution in this release |
+| --- | --- |
+| Imgbox | Convert `thumbs*.imgbox.com/..._t.ext` to `images*.imgbox.com/..._o.ext`; parse supported image pages when no convertible thumbnail exists. |
+| Picshick | Convert `/th/` thumbnails to `/i/`; parse supported image-page HTML. |
+| Fastpic | Build the view page while preserving `.jpeg` versus `.jpg`; follow up to three view/continuation/fullview pages to find the signed `/big/` URL. Existing signed full-size URLs work directly. |
+| TurboImageHost | Extract a `turboimg.net/sp/` image URL if it is already present in returned HTML attributes. Pages requiring JavaScript execution or a human check fall back to the preview. |
+| Direct image links | Use a linked JPG/PNG/GIF/WebP/AVIF/BMP image directly. An embedded image with no recognizable full-size source stays labeled Preview only. |
+| Other sites | Keep the embedded preview and offer Open source. |
+
+Host parsers follow the original extension's URL patterns. They are covered by synthetic regression fixtures; live host and mobile browser testing remain required. Host pages change, and JavaScript-only or challenge pages may not expose their image to an HTTP request.
 
 ## Architecture
 
 - `src/extract.js`: find the first post, normalize safe HTTP(S) image URLs, preserve source-page links, and deduplicate candidates in document order. No unrelated links or images from replies.
+- `src/request.js`: adapt callback-based `GM_xmlhttpRequest` and promise-based `GM.xmlHttpRequest`; enforce HTTP success, abort signals, and a 12-second request deadline. No ordinary cross-origin `fetch` fallback.
+- `src/resolve.js`: narrow host matching, deterministic image mappings, host-specific HTML parsing, validated redirect results, and bounded Fastpic continuation handling. Fetched HTML is never executed or inserted into the page.
+- `src/slide.js`: race-safe progressive display; load the preview and resolve full size in parallel, verify the full-size image before replacement, and prevent callbacks after cancellation. Image loads time out after 15 seconds.
 - `src/carousel.js`: isolated Shadow DOM UI, touch/keyboard navigation, focus management, scroll restoration, and viewer lifecycle. Only the current image and its immediate neighbors load into the carousel.
 - `src/main.js`: HTTPS Pornolab topic-page guard, launcher mounting, and page lifecycle cleanup.
 - `scripts/build.mjs`: dependency-free build that combines the source modules into `dist/prnlb-mobile.user.js`, including userscript metadata. Edit source files and rebuild; do not edit the generated userscript.
 - `test/`: extraction regression tests and a synthetic browser fixture, with no live forum content.
 
-Phase 1 uses standard DOM APIs and `@grant none`. It sends no background requests, stores no user data, and opens a source tab only when the user taps the source link. Existing image URLs load directly through browser image elements.
+Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script still runs only on HTTPS Pornolab topic pages. Requests start only after opening the carousel. There is at most one active host-page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. The script stores no user data and opens a source tab only when the user taps the source link.
+
+The manager adapter follows [Tampermonkey's API documentation](https://www.tampermonkey.net/documentation.php) and [Safari Userscripts' release API documentation](https://github.com/quoid/userscripts/tree/release/4.x.x#api). The content injection setting allows privileged APIs in Safari Userscripts. If the API or host permission is missing, directly convertible URLs still work; page-based resolution retains the preview.
 
 ### Planned rendered-page resolution
 
@@ -27,8 +47,8 @@ Use narrow host matches, unique request IDs, validated URL/result data, bounded 
 ## Implementation phases
 
 1. **Topic preview carousel (initial implementation):** topic button, first-post extraction, swipe navigation, accessible controls, source links, safe-area layout, graceful empty/error states, focus/scroll restoration.
-2. **Direct/full-size image resolution:** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
-3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase introduces additional userscript grants and host matches.
+2. **Direct/full-size image resolution (implemented in 0.2.0; mobile/live-host validation pending):** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
+3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab/storage grants and host-page injection matches in addition to the HTTP request grants already used in phase 2.
 4. **Topic-list previews:** forum/tracker/search extraction, lazy loading of visible rows, limited concurrency, caching, and a carousel entry point per topic.
 5. **Preferences and parity:** saved/hidden topics, favorites, persistent settings, and refinements guided by real-device testing.
 
@@ -49,14 +69,14 @@ The installable output is `dist/prnlb-mobile.user.js`. After source changes, reb
 1. Install Firefox and [Tampermonkey from Mozilla Add-ons](https://addons.mozilla.org/en-US/android/addon/tampermonkey/).
 2. Open Tampermonkey's dashboard through Firefox's Extensions menu and create a new script.
 3. Replace the editor contents with the complete contents of `dist/prnlb-mobile.user.js`, including its metadata header. Save and enable it. Transfer the generated file to your phone or copy its contents from your computer.
-4. Allow Tampermonkey to run on `https://pornolab.net` if prompted. Enable private-browsing access separately if using private tabs.
+4. Allow Tampermonkey to run on `https://pornolab.net` and approve connections to the supported image hosts if prompted. Enable private-browsing access separately if using private tabs.
 5. Reload a Pornolab topic (`https://pornolab.net/forum/viewtopic.php?t=...`). Tap **Show screenshots** near the bottom of the screen.
 
 If you later host the generated `.user.js` file at a direct HTTPS URL, opening that URL can offer installation through Tampermonkey. No public download URL is included in this repository yet.
 
 ## Safari on iPhone/iPad: install and enable
 
-Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/quoid/userscripts). The initial build uses no manager-specific APIs, but real-device validation is still required.
+Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/quoid/userscripts). The script supports both managers through a request adapter; real-device validation is still required. Approve image-host access if the manager requests it.
 
 ### With Userscripts
 
@@ -64,7 +84,7 @@ Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/q
 2. Copy `dist/prnlb-mobile.user.js` into that directory using Files/iCloud Drive. Keep the `.user.js` extension.
 3. In iOS Settings, find Safari > Extensions (on newer iOS versions: Apps > Safari > Extensions) and enable Userscripts.
 4. Open Pornolab in Safari. Through Safari's page/extension menu, allow Userscripts access to this website and check that **PRNLB Mobile Viewer** is enabled.
-5. Reload the topic and tap **Show screenshots**.
+5. Open the Userscripts extension popup once after replacing the file so it reloads the scripts directory. Reload the topic and tap **Show screenshots**.
 
 ### With Tampermonkey
 
@@ -72,9 +92,13 @@ Enable Tampermonkey in Safari's extension settings, grant access to Pornolab, an
 
 Firefox on iPhone/iPad does not support this Firefox add-on installation path; use Safari there. See [Mozilla's iOS add-on documentation](https://support.mozilla.org/en-US/kb/add-ons-firefox-ios).
 
+## Upgrading from 0.1.0
+
+Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 needs new request grants and image-host connection permissions. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. A page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
+
 ## Verification
 
-Run the automated extraction checks, then serve the local fixture with `npm run preview`. Open `http://localhost:4173/test/fixture.html` in a desktop browser. The fixture imports the source directly; it does not require installing the userscript. For a phone on the same network, use the computer's LAN address instead of localhost. This server exposes this project's files to the local network; stop it with Ctrl+C when finished.
+Run the automated extraction, resolver, request-lifecycle, and progressive-display checks, then serve the local fixture with `npm run preview`. Open `http://localhost:4173/test/fixture.html` in a desktop browser. The fixture imports the source directly and simulates delayed full-size resolution using local synthetic images; it does not require installing the userscript or contacting image hosts. Use the failure toggle to exercise thumbnail fallback. For a phone on the same network, use the computer's LAN address instead of localhost. This server exposes this project's files to the local network; stop it with Ctrl+C when finished.
 
 Manual checks before release:
 
@@ -82,7 +106,10 @@ Manual checks before release:
 - Swipe, Previous/Next, counter, first/last boundaries, Close, Escape, and focus trapping work.
 - Background stays fixed while the viewer is open; closing restores scroll position and focus. Native image pinch zoom remains available.
 - Direct images, linked thumbnails, placeholders, duplicate URLs, missing posts, and broken images behave sensibly. Replies and unrelated links are excluded.
-- Opening the source page requires a tap; the carousel never opens tabs automatically in phase 1.
+- Embedded previews appear before the full-size image; the label changes to Full-size only after loading. A slow preview must not overwrite an already loaded full-size image.
+- Toggle simulated full-size failure in the fixture and confirm the thumbnail stays visible. Rapidly navigate and close during resolution; no late update should appear.
+- In the installed script, verify Imgbox and Picshick conversion; Fastpic signed URLs; page markup resolution; denied permissions; HTTP failure; timeout; and TurboImageHost human-check fallback.
+- Opening the source page requires a tap; the carousel never opens tabs automatically in this release.
 - Real Firefox Android and Safari iOS: install the generated file, verify logged-in topic pages, touch interactions, rotation, and cleanup after leaving the page.
 
-Automated checks and a desktop fixture do not establish real-device compatibility. Full-size resolution and automatic host tabs are planned, not included in phase 1.
+Automated checks and a desktop fixture do not establish real-device or live-host compatibility. Full-size resolution is implemented; automatic host tabs remain planned.
