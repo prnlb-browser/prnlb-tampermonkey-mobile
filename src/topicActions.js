@@ -4,8 +4,9 @@ import { topicPageUrl } from './topicData.js';
 import { createTopicStore } from './topicStore.js';
 import { trackLauncherViewport } from './viewport.js';
 import { setIconButton } from './icons.js';
+import { bindShareButton } from './share.js';
 
-export function createTopicView({ store = createTopicStore(), url = location.href, getImages = () => extractImages(), viewerOptions = {} } = {}) {
+export function createTopicView({ store = createTopicStore(), url = location.href, getImages = () => extractImages(), viewerOptions = {}, share } = {}) {
   const topicUrl = topicPageUrl(url);
   if (!topicUrl || document.getElementById('prnlb-mobile-topic-actions')) return null;
   const viewer = createViewer(getImages, { ...viewerOptions, launcher: false });
@@ -16,13 +17,15 @@ export function createTopicView({ store = createTopicStore(), url = location.hre
     *{box-sizing:border-box}.toolbar{position:fixed;z-index:2147483646;left:calc(var(--launcher-left,16px) + env(safe-area-inset-left,0px));bottom:calc(var(--launcher-bottom,16px) + env(safe-area-inset-bottom,0px));transform:scale(var(--launcher-scale,1));transform-origin:bottom left;display:flex;gap:8px;padding:6px;border:1px solid #45617c;border-radius:16px;background:#101c2ef2;box-shadow:0 4px 20px #0007;max-width:var(--launcher-max-width,calc(100vw - 32px))}
     button{display:flex;align-items:center;justify-content:center;flex:0 0 48px;width:48px;height:48px;border:1px solid #597897;border-radius:10px;background:#1b2c43;color:#edf4ff;cursor:pointer;padding:10px}
     button:first-of-type{background:#174ea6}button[aria-pressed=true]{background:#644190;color:#fff;border-color:#be9cf0}button:disabled{opacity:.5}button:focus-visible{outline:3px solid #9ed7ff;outline-offset:2px}.notice{position:absolute;bottom:100%;left:0;min-width:210px;max-width:280px;color:white;background:#17263b;border-radius:8px;padding:8px;margin-bottom:8px}.notice:empty{display:none}
-    </style><div class="toolbar" role="group" aria-label="Topic actions"><span class="notice" role="status"></span><button class="screenshots" type="button" aria-haspopup="dialog"></button><button class="memorize" type="button" disabled></button><button class="hide" type="button" disabled></button></div>`;
+    </style><div class="toolbar" role="group" aria-label="Topic actions"><span class="notice" role="status"></span><button class="screenshots" type="button" aria-haspopup="dialog"></button><button class="memorize" type="button" disabled></button><button class="hide" type="button" disabled></button><button class="share" type="button"></button></div>`;
   document.body.append(host);
   const $ = selector => root.querySelector(selector);
   const shots = $('.screenshots'); const memorize = $('.memorize'); const hide = $('.hide');
   setIconButton(shots, 'screenshots', 'Show screenshots');
   setIconButton(memorize, 'bookmark', 'Memorize topic', false);
   setIconButton(hide, 'hide', 'Hide topic', false);
+  setIconButton($('.share'), 'share', 'Share topic link');
+  bindShareButton($('.share'), topicUrl, text => { $('.notice').textContent = text; }, { share });
   const stopTracking = trackLauncherViewport($('.toolbar'));
   const pendingFlags = new Set();
   const report = error => { $('.notice').textContent = error?.message || 'Could not save topic'; };

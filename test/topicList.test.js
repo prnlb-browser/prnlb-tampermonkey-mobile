@@ -73,13 +73,16 @@ test('list settings sit left of Original page and icon flags persist, hide and r
     window.HTMLElement.prototype.showModal = function () { this.open = true; };
     window.HTMLElement.prototype.close = function () { this.open = false; };
     const storage = memoryStorage(); const store = createTopicStore({ storage });
-    list = createTopicList({ base: location.href, store, loadTopic: async () => ({ images: [{ previewUrl: 'https://images.example/post.jpg', sourceUrl: 'https://images.example/post.jpg' }] }) });
+    const shared = [];
+    list = createTopicList({ base: location.href, store, share: async url => { shared.push(url); return 'copied'; }, loadTopic: async () => ({ images: [{ previewUrl: 'https://images.example/post.jpg', sourceUrl: 'https://images.example/post.jpg' }] }) });
     await store.ready(); await tick();
     const root = document.querySelector('#prnlb-mobile-list').shadowRoot;
     const settings = root.querySelector('.settings');
     assert.equal(settings.nextElementSibling.className, 'original'); assert.equal(settings.textContent, ''); assert.ok(settings.querySelector('svg'));
     const card = root.querySelector('article'); const memorize = card.querySelector('.memorize'); const hide = card.querySelector('.hide-topic');
     assert.equal(memorize.textContent, ''); assert.equal(hide.textContent, '');
+    const share = card.querySelector('.share-topic'); assert.equal(share.textContent, '');
+    share.click(); await tick(); assert.deepEqual(shared, ['https://pornolab.net/forum/viewtopic.php?t=123']);
     memorize.click(); await tick();
     assert.equal(memorize.getAttribute('aria-pressed'), 'true');
     const reopened = createTopicStore({ storage }); await reopened.ready(); assert.equal(reopened.getSnapshot().memorized.size, 1);

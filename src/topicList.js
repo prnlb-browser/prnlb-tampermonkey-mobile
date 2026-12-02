@@ -5,6 +5,7 @@ import { acquireMobileViewport } from './viewport.js';
 import { createTopicStore } from './topicStore.js';
 import { setIconButton } from './icons.js';
 import { createListSettings } from './listSettings.js';
+import { bindShareButton } from './share.js';
 
 const LIST_STYLES = `
 :host { all: initial; color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; }
@@ -27,7 +28,7 @@ h1 { font-size: 20px; margin: 0; min-width: 0; }
 .header-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
 .icon-button { display:inline-flex; align-items:center; justify-content:center; padding:10px; flex:0 0 46px; width:46px; height:46px; }
 .icon-button[aria-pressed="true"] { background:#644190; border-color:#c6a4f8; color:#fff; }
-.flags { display:flex; gap:8px; margin-top:10px; }
+.flags { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 article.is-hidden { border-color:#8b739d; background:#1c1b2a; }
 .notice:empty { display:none; }
 .notice { color:#ffca9e; font-size:13px; margin:8px 0 0; }
@@ -71,7 +72,7 @@ nav a[aria-current] { background: #174ea6; }
 @media (max-height: 450px) { header { padding: 6px 12px; } .subtitle { display: none; } .tools { margin-top: 4px; } }
 `;
 
-export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {}, store = createTopicStore() } = {}) {
+export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {}, store = createTopicStore(), share } = {}) {
   const entries = discoverTopics(doc, base);
   if (!entries.length || document.getElementById('prnlb-mobile-list')) return null;
   const pages = discoverListPages(doc, base);
@@ -163,7 +164,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   for (const entry of entries) {
     const article = document.createElement('article');
     article.dataset.url = entry.url;
-    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><div class="flags"><button class="memorize icon-button" type="button" disabled></button><button class="hide-topic icon-button" type="button" disabled></button></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
+    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><div class="flags"><button class="memorize icon-button" type="button" disabled></button><button class="hide-topic icon-button" type="button" disabled></button><button class="share-topic icon-button" type="button"></button></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
     const title = article.querySelector('h2 a');
     title.textContent = entry.title; title.href = entry.url;
     const link = article.querySelector('.action'); link.href = entry.url;
@@ -176,6 +177,9 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
     card.memorize = article.querySelector('.memorize'); card.hide = article.querySelector('.hide-topic');
     setIconButton(card.memorize, 'bookmark', 'Memorize topic', false);
     setIconButton(card.hide, 'hide', 'Hide topic', false);
+    const shareButton = article.querySelector('.share-topic');
+    setIconButton(shareButton, 'share', 'Share topic link');
+    bindShareButton(shareButton, entry.url, text => { card.status.textContent = text; }, { share });
     const flagInput = () => ({ ...entry, imageUrl: card.previewUrl });
     for (const [button, action] of [[card.memorize, value => store.toggleMemorized(value)], [card.hide, value => store.toggleHidden(value)]]) {
       button.addEventListener('click', async () => {
