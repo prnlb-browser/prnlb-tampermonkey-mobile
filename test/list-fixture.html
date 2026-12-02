@@ -2,11 +2,13 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Mobile topics · Synthetic forum fixture</title>
 <style>body{font:16px system-ui;padding:20px}table{width:1100px;border-collapse:collapse}td,th{border:1px solid #ccc;padding:12px}button{min-height:44px}</style></head>
 <body><h1>Original forum page (synthetic)</h1><p>The reader opens automatically. Use Original page to return here. All images and topic responses are local simulations.</p>
-<label><input id="network-error" type="checkbox" checked> Simulate topic 3 request failure</label><p>Topic 4 is empty; topic 5 has a broken preview. Scroll quickly or close the reader during loading to check cancellation. Switch Compact rows / Large previews and filter by words or metadata.</p>
+<label><input id="network-error" type="checkbox" checked> Simulate topic 3 request failure</label><p>Topic 4 is empty; topic 5 has a broken preview. Scroll quickly or close the reader during loading to check cancellation. Switch Compact rows / Large previews and filter by words or metadata. Bookmark and hide topics with the icon buttons; the settings icon opens the memorized/hidden collections. Fixture storage is memory-only and resets on reload.</p>
 <a href="?f=10">1</a> <a href="?f=10&start=30">2</a> <a href="?f=10&start=60">Next →</a>
 <table class="forumline forum"><thead><tr><th>Icon</th><th>Topic</th><th>Size</th><th>Seeds</th><th>Peers</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="fixture-checks" role="status"></p><script type="module">
 import { createTopicList } from '../src/topicList.js';
+import { createTopicStore } from '../src/topicStore.js';
+import { memoryStorage } from '../testSupport/storage.js';
 import { discoverTopics } from '../src/topicData.js';
 const titles = [
   'A long topic title with release details, subtitles and enough words to wrap naturally on a small mobile screen',
@@ -28,7 +30,7 @@ const valid = discoverTopics(document, base).length === 10;
 document.querySelector('#fixture-checks').textContent = valid ? 'Topic discovery: PASS (10 titles, excluding reply icons)' : 'Topic discovery: FAIL';
 if (!valid) throw new Error('Topic fixture discovery failed');
 const local = name => new URL(name, location.href).href;
-const list = createTopicList({ base, viewerOptions: { resolve: async () => null }, loadTopic: (url, signal) => new Promise((resolve, reject) => {
+const list = createTopicList({ base, store: createTopicStore({ storage: memoryStorage() }), viewerOptions: { resolve: async () => null }, loadTopic: (url, signal) => new Promise((resolve, reject) => {
   const id = Number(new URL(url).searchParams.get('t'));
   const fail = document.querySelector('#network-error').checked;
   const timer = setTimeout(() => {

@@ -2,7 +2,7 @@
 
 A mobile-first userscript for browsing Pornolab topic lists and viewing topic images in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## Current release: mobile topic lists (0.3.4)
+## Current release: hidden and memorized topics (0.4.1)
 
 On forum, tracker, and supported search-result pages, the script opens **Browse topics**, a dedicated full-screen mobile list. The original forum page stays available through **Original page**; tap **Browse topics** to reopen the reader. Pages without recognized topic-title rows stay unchanged.
 
@@ -14,11 +14,19 @@ On forum, tracker, and supported search-result pages, the script opens **Browse 
 - **Pagination:** actual page links from the same forum/search state appear below the cards; they navigate normally. The reader opens again on the destination page. Pagination isn't synthesized when the page doesn't expose suitable links.
 - **Empty/error handling:** distinguish no images, broken preview images, and a failed topic request. Retry failed topic requests or open the topic normally. A missing login/post isn't treated as an empty image gallery.
 
-The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; no preferences are persisted yet.
+The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; hidden/memorized flags and the hide-hidden setting persist through userscript-manager storage.
+
+## Hide, show, memorize, and settings
+
+- **Topic list:** each card has icon-only bookmark and hide/show buttons. Bookmark toggles membership in Memorized topics; a pressed purple icon marks saved topics. The hide icon marks a topic hidden; hidden cards disappear by default. When hidden cards are visible, the eye icon restores them.
+- **Settings:** the icon immediately left of Original page opens settings. It appears only on the topic list. Turn off **Hide hidden topics** to reveal marked cards. The settings screen lists memorized topics; follow a title or remove a bookmark there. To restore a hidden topic, turn off Hide hidden topics and use the eye icon on its card.
+- **Topic page:** the bottom-left screenshot launcher is replaced by three 48px icon buttons: screenshots, memorize, and hide/show. There is no settings button on topics. Hiding marks the topic for exclusion from lists; it does not remove the currently open post.
+- **Persistence:** topic flags are keyed by topic ID, so page/reply links share the same state. Titles and the original post-image URL are stored with collection entries. No images are uploaded or stored as files. New list pages and returning to a tab refresh state. Storage belongs to this userscript in this browser/profile; it is separate from the original desktop extension's storage.
+- **Failure handling:** flags stay unchanged if a write fails. An accessible message explains the failure. If storage grants are unavailable, screenshot previews continue working while save/hide controls stay disabled.
 
 ## Full-size topic screenshots
 
-Tap **Show screenshots** on a topic page to open a full-screen preview carousel. Swipe left/right or use the large Previous/Next controls. A counter tracks your position. Close returns you to the same place in the topic. The topic launcher compensates for the forum’s desktop zoom-out, so it keeps its touch size without changing the topic layout. Opening the carousel temporarily applies a device-width viewport; closing restores the original viewport. Nested carousels preserve the list’s mobile scaling. The viewer supports portrait/landscape layouts, display safe areas, keyboard navigation, image loading/error feedback, and an explicit link to open the source image page.
+Tap the **screenshots icon** on a topic page to open a full-screen preview carousel. Swipe left/right or use the large Previous/Next controls. A counter tracks your position. Close returns you to the same place in the topic. The topic launcher compensates for the forum’s desktop zoom-out, so it keeps its touch size without changing the topic layout. Opening the carousel temporarily applies a device-width viewport; closing restores the original viewport. Nested carousels preserve the list’s mobile scaling. The viewer supports portrait/landscape layouts, display safe areas, keyboard navigation, image loading/error feedback, and an explicit link to open the source image page.
 
 The carousel displays the embedded preview immediately, then upgrades the active slide to full size when a supported resolver succeeds. Only the active slide is resolved, so opening a topic does not download every full-size image. A quality label shows **Finding full-size…**, **Full-size**, or **Preview only**. If a full-size image fails to load, the preview stays visible. Navigating to another slide, closing the viewer, or leaving the page aborts outstanding work. The script does not open helper tabs yet.
 
@@ -48,11 +56,15 @@ Host parsers follow the original extension's URL patterns. They are covered by s
 - `src/topicData.js`: discover title rows and same-state pagination, normalize topics to their first page, and fetch/parse the opening post with cookie authentication, a timeout, redirect checks, and declared-charset decoding.
 - `src/topicQueue.js`: two-worker queue, request priority, deduplication, per-card/all-job cancellation, and a 40-entry LRU memory cache.
 - `src/topicList.js`: isolated mobile reader, compact/large cards, local filtering, lazy observation, retry states, pagination, original-page fallback, and per-topic carousel integration.
+- `src/icons.js`: shared SVG screenshots/bookmark/visibility/settings icons with accessible names and pressed states.
+- `src/topicStore.js`: manager storage adapter, serialized mutations, independent per-topic hidden/memorized keys, persistent hide-hidden preference, and collection metadata.
+- `src/topicActions.js`: three-icon topic toolbar and its scaling, state updates, and carousel entry point.
+- `src/listSettings.js`: list-only settings dialog, hidden-topic visibility checkbox, and memorized-topic management.
 - `src/main.js`: HTTPS Pornolab topic/list guards, launcher mounting, and page lifecycle cleanup.
 - `scripts/build.mjs`: dependency-free build that combines the source modules into `dist/prnlb-mobile.user.js`, including userscript metadata. Edit source files and rebuild; do not edit the generated userscript.
 - `test/`: extraction regression tests and a synthetic browser fixture, with no live forum content.
 
-Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script runs only on HTTPS Pornolab topic, forum, tracker, and search pages. Image-host requests start only after opening the carousel. There is at most one active image-host page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. No user data is persisted; topic responses are cached only in this page’s memory. Topic-list requests use same-origin `fetch` with the existing forum session. The script opens a source tab only when the user taps the source link.
+Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script runs only on HTTPS Pornolab topic, forum, tracker, and search pages. Image-host requests start only after opening the carousel. There is at most one active image-host page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. Hidden/memorized topic records and the hide-hidden preference persist in manager storage; fetched topic responses remain in this page’s bounded memory cache. Topic-list requests use same-origin `fetch` with the existing forum session. The script opens a source tab only when the user taps the source link.
 
 The manager adapter follows [Tampermonkey's API documentation](https://www.tampermonkey.net/documentation.php) and [Safari Userscripts' release API documentation](https://github.com/quoid/userscripts/tree/release/4.x.x#api). The content injection setting allows privileged APIs in Safari Userscripts. If the API or host permission is missing, directly convertible URLs still work; page-based resolution retains the preview.
 
@@ -66,9 +78,9 @@ Use narrow host matches, unique request IDs, validated URL/result data, bounded 
 
 1. **Topic preview carousel (initial implementation):** topic button, first-post extraction, swipe navigation, accessible controls, source links, safe-area layout, graceful empty/error states, focus/scroll restoration.
 2. **Direct/full-size image resolution (implemented in 0.2.0; mobile/live-host validation pending):** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
-3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab/storage grants and host-page injection matches in addition to the HTTP request grants already used in phase 2.
+3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab-management grants and host-page injection matches in addition to the HTTP/storage grants already used.
 4. **Topic-list previews (implemented in 0.3.0; live/mobile validation pending):** forum/tracker/search extraction, compact mobile rows and image-first cards, local filtering, pagination, lazy loading, bounded concurrency, caching, retries, and a carousel entry point per topic.
-5. **Preferences and parity:** saved/hidden topics, favorites, persistent settings, and refinements guided by real-device testing.
+5. **Preferences and parity (partially implemented in 0.4.0):** hidden/memorized topics, persistent hide-hidden settings, collection management, and three-icon topic actions are implemented. Favorites and other desktop parity remain future work.
 
 ## Build and check
 
@@ -89,7 +101,7 @@ The installable output is `dist/prnlb-mobile.user.js`. After source changes, reb
 2. Open Tampermonkey's dashboard through Firefox's Extensions menu and create a new script.
 3. Replace the editor contents with the complete contents of `dist/prnlb-mobile.user.js`, including its metadata header. Save and enable it. Transfer the generated file to your phone or copy its contents from your computer.
 4. Allow Tampermonkey to run on `https://pornolab.net` and approve connections to the supported image hosts if prompted. Enable private-browsing access separately if using private tabs.
-5. Reload a Pornolab topic (`https://pornolab.net/forum/viewtopic.php?t=...`). Tap **Show screenshots** near the bottom of the screen.
+5. Reload a Pornolab topic (`https://pornolab.net/forum/viewtopic.php?t=...`). Tap the screenshots icon in the bottom-left toolbar. On a topic list, use the settings icon beside Original page.
 
 If you later host the generated `.user.js` file at a direct HTTPS URL, opening that URL can offer installation through Tampermonkey. No public download URL is included in this repository yet.
 
@@ -103,7 +115,7 @@ Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/q
 2. Copy `dist/prnlb-mobile.user.js` into that directory using Files/iCloud Drive. Keep the `.user.js` extension.
 3. In iOS Settings, find Safari > Extensions (on newer iOS versions: Apps > Safari > Extensions) and enable Userscripts.
 4. Open Pornolab in Safari. Through Safari's page/extension menu, allow Userscripts access to this website and check that **PRNLB Mobile Viewer** is enabled.
-5. Open the Userscripts extension popup once after replacing the file so it reloads the scripts directory. Reload the topic and tap **Show screenshots**.
+5. Open the Userscripts extension popup once after replacing the file so it reloads the scripts directory. Reload the topic and tap the screenshots icon.
 
 ### With Tampermonkey
 
@@ -113,13 +125,15 @@ Firefox on iPhone/iPad does not support this Firefox add-on installation path; u
 
 ## Upgrading
 
-Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Replace the metadata header too, otherwise the script will keep running only on topics. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
+Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Version 0.4.0 adds manager get/set/delete/list storage grants. Replace the complete metadata header too, and accept the new grants when prompted. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
 
 ## Verification
 
 Run the automated extraction, resolver, request-lifecycle, and progressive-display checks, then serve the local fixture with `npm run preview`. Open `http://localhost:4173/test/fixture.html` in a desktop browser. The fixture imports the source directly and simulates delayed full-size resolution using local synthetic images; it does not require installing the userscript or contacting image hosts. Use the failure toggle to exercise thumbnail fallback. For a phone on the same network, use the computer's LAN address instead of localhost. This server exposes this project's files to the local network; stop it with Ctrl+C when finished.
 
 Open `http://localhost:4173/test/list-fixture.html` for the mobile list fixture. It contains forum/tracker title-link variants, long/Cyrillic titles, metadata, an empty topic, a broken image, and a switch for a failed topic request. Topic responses are simulated with local images; the fixture does not fetch real Pornolab topics. Navigation from the reader to live Pornolab links is disabled in the fixture. Test actual pagination and topic navigation with the installed userscript on Pornolab. Topic 3 starts with simulated failure enabled; turn it off on Original page to check retry recovery.
+
+The list fixture supports the settings icon and topic flags with memory-only storage. The desktop-topic fixture shows the real three-icon toolbar with memory-only storage. To verify persistence across reloads, install the generated userscript in a userscript manager.
 
 Manual checks before release:
 
@@ -134,6 +148,10 @@ Manual checks before release:
 - On the list fixture at 320/360/390px widths and in landscape, verify compact/large layouts, title wrapping, large touch targets, no horizontal overflow, filters, pagination display, retries, and empty/broken previews.
 - Open a topic's screenshots from its preview and button, then close and verify list scroll/focus restoration. Original page and Browse topics must restore the right viewport and scroll position.
 - Scroll rapidly, filter while requests are active, and close the reader while a topic loads. Returning must resume correctly without stale results or stuck buttons.
+- Verify settings is icon-only immediately left of Original page and absent from the topic toolbar. All icon controls have accessible labels and at least 46px touch targets.
+- Hide a card, reveal hidden topics in Settings, and restore it with its eye icon. Settings should not contain a hidden-topics collection.
+- Memorize from a list and from a topic, reload/navigate, and check the pressed state and stored title/original preview in Settings. Remove a memorized entry and verify its card icon updates.
+- Deny a storage write and verify no success state is shown. Return from another tab and verify saved/hidden state refreshes.
 - On real forum/tracker/search pages, verify recognized titles and metadata, same-state pagination, logged-in fetching, and Back restoring the list. Search forms and sorting stay on Original page.
 - Real Firefox Android and Safari iOS: install the generated file, verify logged-in topics/lists, touch interactions, rotation, and cleanup after leaving the page.
 

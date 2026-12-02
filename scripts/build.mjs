@@ -13,6 +13,14 @@ const header = `// ==UserScript==
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
+// @grant        GM.getValue
+// @grant        GM.setValue
+// @grant        GM.deleteValue
+// @grant        GM.listValues
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
 // @inject-into  content
 // @connect      fastpic.org
 // @connect      imgbox.com
@@ -20,7 +28,7 @@ const header = `// ==UserScript==
 // @connect      turboimagehost.com
 // @noframes
 // ==/UserScript==`;
-const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'topicData', 'topicQueue', 'topicList', 'main'].map(async name => {
+const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'topicData', 'icons', 'topicStore', 'topicActions', 'listSettings', 'topicQueue', 'topicList', 'main'].map(async name => {
   const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
   return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 }));

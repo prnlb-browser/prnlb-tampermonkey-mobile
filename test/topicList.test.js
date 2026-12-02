@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createTopicList } from '../src/topicList.js';
+import { createTopicStore } from '../src/topicStore.js';
+import { memoryStorage } from '../testSupport/storage.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
@@ -21,7 +23,7 @@ test('loaded cards retain original post images and both screenshot controls open
     window.HTMLElement.prototype.close = function () { this.open = false; };
     const original = 'https://thumbs2.imgbox.com/aa/bb/original_t.jpg?token=unchanged';
     let resolutions = 0;
-    list = createTopicList({ base: location.href,
+    list = createTopicList({ base: location.href, store: createTopicStore({ storage: memoryStorage() }),
       loadTopic: async () => ({ images: [{ previewUrl: original, sourceUrl: 'https://imgbox.com/AbC123', alt: 'Post image' }] }),
       viewerOptions: { resolve: async () => { resolutions++; return null; }, load: async () => {} },
     });
@@ -56,5 +58,42 @@ test('loaded cards retain original post images and both screenshot controls open
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
     }
+  }
+});
+
+
+test('list settings sit left of Original page and icon flags persist, hide and restore cards', async () => {
+  const { window, document } = parseHTML('<html><head><title>Forum</title></head><body><table><tr><td><a class="torTopic" href="viewtopic.php?t=123">Saved title</a></td></tr></table></body></html>');
+  const globals = new Map(['window', 'document', 'location', 'IntersectionObserver'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let list;
+  try {
+    Object.assign(globalThis, { window, document, location: { href: 'https://pornolab.net/forum/viewforum.php?f=1' }, IntersectionObserver: undefined });
+    window.scrollTo = () => {}; window.scrollX = window.scrollY = 0;
+    window.HTMLElement.prototype.focus = function () {};
+    window.HTMLElement.prototype.showModal = function () { this.open = true; };
+    window.HTMLElement.prototype.close = function () { this.open = false; };
+    const storage = memoryStorage(); const store = createTopicStore({ storage });
+    list = createTopicList({ base: location.href, store, loadTopic: async () => ({ images: [{ previewUrl: 'https://images.example/post.jpg', sourceUrl: 'https://images.example/post.jpg' }] }) });
+    await store.ready(); await tick();
+    const root = document.querySelector('#prnlb-mobile-list').shadowRoot;
+    const settings = root.querySelector('.settings');
+    assert.equal(settings.nextElementSibling.className, 'original'); assert.equal(settings.textContent, ''); assert.ok(settings.querySelector('svg'));
+    const card = root.querySelector('article'); const memorize = card.querySelector('.memorize'); const hide = card.querySelector('.hide-topic');
+    assert.equal(memorize.textContent, ''); assert.equal(hide.textContent, '');
+    memorize.click(); await tick();
+    assert.equal(memorize.getAttribute('aria-pressed'), 'true');
+    const reopened = createTopicStore({ storage }); await reopened.ready(); assert.equal(reopened.getSnapshot().memorized.size, 1);
+    hide.click(); await tick(); assert.equal(card.hidden, true);
+    settings.click(); assert.equal(root.querySelector('.settings-dialog').open, true);
+    assert.equal(root.querySelector('.memorized-heading').textContent, 'Memorized topics (1)');
+    const setting = root.querySelector('.setting-toggle'); setting.checked = false; setting.dispatchEvent(new window.Event('change')); await tick();
+    assert.equal(card.hidden, false); assert.equal(hide.getAttribute('aria-label'), 'Show topic');
+    root.querySelector('.settings-close').click(); hide.click(); await tick();
+    assert.equal(hide.getAttribute('aria-pressed'), 'false'); assert.equal(store.getSnapshot().hidden.size, 0);
+    settings.click(); root.querySelector('.memorized-topics button').click(); await tick();
+    assert.equal(memorize.getAttribute('aria-pressed'), 'false'); assert.equal(store.getSnapshot().memorized.size, 0);
+  } finally {
+    list?.destroy();
+    for (const [key, descriptor] of globals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
 });

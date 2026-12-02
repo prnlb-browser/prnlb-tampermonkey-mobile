@@ -17,7 +17,9 @@
 <div class="spacer">More page content</div></main>
 <script type="module">
 import { extractImages } from '../src/extract.js';
-import { createViewer } from '../src/carousel.js';
+import { createTopicView } from '../src/topicActions.js';
+import { createTopicStore } from '../src/topicStore.js';
+import { memoryStorage } from '../testSupport/storage.js';
 const post = document.querySelector('#post');
 const original = post.innerHTML;
 const checks = document.querySelector('#checks');
@@ -27,7 +29,7 @@ checks.textContent = valid ? 'Browser extraction checks: PASS (4 unique first-po
 if (!valid) throw new Error('Fixture extraction failed');
 // This adapter exercises the real progressive slide lifecycle with local assets.
 // Production host parsing is separately covered by resolve.test.js.
-createViewer(() => extractImages(), { resolve: (item, signal) => new Promise((resolve, reject) => {
+const topic = createTopicView({ url: 'https://pornolab.net/forum/viewtopic.php?t=1', getImages: () => extractImages(), store: createTopicStore({ storage: memoryStorage() }), viewerOptions: { resolve: (item, signal) => new Promise((resolve, reject) => {
   const fail = document.querySelector('#fail-full').checked;
   const timer = setTimeout(() => {
     signal.removeEventListener('abort', cancel);
@@ -35,7 +37,8 @@ createViewer(() => extractImages(), { resolve: (item, signal) => new Promise((re
   }, 1200);
   function cancel() { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')); }
   signal.addEventListener('abort', cancel, { once: true });
-}) });
+}) } });
+window.addEventListener('pagehide', topic.close);
 document.querySelector('#empty').onclick = () => { post.replaceChildren(); };
 document.querySelector('#reset').onclick = () => { post.innerHTML = original; };
 </script></body></html>

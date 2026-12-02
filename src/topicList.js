@@ -2,6 +2,9 @@ import { discoverTopics, discoverListPages, loadTopicData } from './topicData.js
 import { createTopicQueue } from './topicQueue.js';
 import { createViewer } from './carousel.js';
 import { acquireMobileViewport } from './viewport.js';
+import { createTopicStore } from './topicStore.js';
+import { setIconButton } from './icons.js';
+import { createListSettings } from './listSettings.js';
 
 const LIST_STYLES = `
 :host { all: initial; color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; }
@@ -20,7 +23,23 @@ dialog::backdrop { background: #0b1019; }
 .shell { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 header { flex-shrink: 0; padding: 12px 14px 8px; border-bottom: 1px solid #263246; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-h1 { font-size: 20px; margin: 0; }
+h1 { font-size: 20px; margin: 0; min-width: 0; }
+.header-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.icon-button { display:inline-flex; align-items:center; justify-content:center; padding:10px; flex:0 0 46px; width:46px; height:46px; }
+.icon-button[aria-pressed="true"] { background:#644190; border-color:#c6a4f8; color:#fff; }
+.flags { display:flex; gap:8px; margin-top:10px; }
+article.is-hidden { border-color:#8b739d; background:#1c1b2a; }
+.notice:empty { display:none; }
+.notice { color:#ffca9e; font-size:13px; margin:8px 0 0; }
+.setting-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; border-bottom:1px solid #3a4c63; }
+.setting-row small { display:block; color:#b4c3d8; font-size:13px; margin-top:4px; }
+.setting-toggle { flex:none; width:26px; min-width:26px; min-height:26px; height:26px; padding:0; }
+.settings-content h2 { margin-top:24px; }
+.saved-entry { display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #29384a; }
+.saved-entry img { width:56px; height:64px; object-fit:contain; flex-shrink:0; }
+.saved-entry a { flex:1; min-width:0; overflow-wrap:anywhere; }
+.collection-empty { color:#a5b5cc; font-size:14px; }
+@media(max-width:360px) { .heading { flex-wrap:wrap; } .header-actions { margin-left:auto; } }
 .subtitle { font-size: 12px; color: #a5b5cc; margin: 2px 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tools { display: flex; align-items: center; gap: 8px; }
 input { flex: 1; min-width: 0; width: 0; min-height: 46px; padding: 10px 12px; background: #121e2e; color: white; border: 1px solid #3a4c63; border-radius: 12px; }
@@ -52,7 +71,7 @@ nav a[aria-current] { background: #174ea6; }
 @media (max-height: 450px) { header { padding: 6px 12px; } .subtitle { display: none; } .tools { margin-top: 4px; } }
 `;
 
-export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {} } = {}) {
+export function createTopicList({ doc = document, base = location.href, loadTopic = loadTopicData, viewerOptions = {}, store = createTopicStore() } = {}) {
   const entries = discoverTopics(doc, base);
   if (!entries.length || document.getElementById('prnlb-mobile-list')) return null;
   const pages = discoverListPages(doc, base);
@@ -61,9 +80,9 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>${LIST_STYLES}</style><button class="launch" type="button" aria-haspopup="dialog">Browse topics</button>
     <dialog aria-labelledby="list-heading"><div class="shell"><header>
-      <div class="heading"><h1 id="list-heading">Browse topics</h1><button class="original" type="button">Original page</button></div>
+      <div class="heading"><h1 id="list-heading">Browse topics</h1><div class="header-actions"><button class="settings icon-button" type="button" aria-haspopup="dialog"></button><button class="original" type="button">Original page</button></div></div>
       <p class="subtitle"></p><div class="tools"><input type="search" placeholder="Filter this page…" aria-label="Filter topics on this page"><button class="density" type="button" aria-pressed="false">Large previews</button></div>
-      </header><div class="scroll"><div class="content"><p class="summary" aria-live="polite"></p><div class="cards"></div><p class="empty" hidden>No topics match your filter.</p><nav aria-label="Topic list pages"></nav></div></div></div></dialog>`;
+      <p class="notice" role="status"></p></header><div class="scroll"><div class="content"><p class="summary" aria-live="polite"></p><div class="cards"></div><p class="empty" hidden>No topics match your filter.</p><nav aria-label="Topic list pages"></nav></div></div></div></dialog>`;
   document.body.append(host);
   const $ = selector => root.querySelector(selector);
   const dialog = $('dialog');
@@ -71,9 +90,14 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   const launcher = $('.launch');
   const viewer = createViewer(() => [], { ...viewerOptions, launcher: false });
   const cards = new Map();
+  setIconButton($('.settings'), 'settings', 'Settings');
+  const report = error => { $('.notice').textContent = error?.message || 'Could not save topic'; };
+  const settings = createListSettings({ root, store, trigger: $('.settings'), report, onClose: () => watch() });
+  $('.settings').addEventListener('click', () => { settings.open(); observer?.disconnect(); queue.cancelAll(); });
   let saved = null;
   let resumeOpen = false;
   let generation = 0;
+  let storeSettled = false;
   let observer;
   const queue = createTopicQueue(loadTopic, { onState(url, state, result) {
     const card = cards.get(url);
@@ -95,6 +119,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
       card.placeholder.hidden = !!card.previewUrl;
       card.placeholder.textContent = count ? 'Preview unavailable' : 'No preview';
       if (card.previewUrl && dialog.open) card.image.src = card.previewUrl;
+      if (store.getSnapshot().memorized.has(card.entry.url)) void store.updateMemorized({ ...card.entry, imageUrl: card.previewUrl }).catch(report);
     }
     card.preview.disabled = card.button.disabled;
     updateSummary();
@@ -106,6 +131,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
     const loaded = visible.filter(card => card.state === 'ready').length;
     $('.summary').textContent = `${visible.length} / ${entries.length} topics · ${loaded} previews ready`;
     $('.empty').hidden = visible.length > 0;
+    $('.empty').textContent = store.getSnapshot().hideHiddenTopics && store.getSnapshot().hidden.size ? 'No matching topics. Hidden topics can be restored in Settings.' : 'No topics match your filter.';
   }
   function enqueue(card, priority = false) {
     if (!dialog.open || card.element.hidden) return Promise.resolve(null);
@@ -113,7 +139,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   }
   function watch() {
     observer?.disconnect();
-    if (!dialog.open) return;
+    if (!dialog.open || !storeSettled || root.querySelector('.settings-dialog').open) return;
     if (typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(records => {
         for (const record of records) {
@@ -137,7 +163,7 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   for (const entry of entries) {
     const article = document.createElement('article');
     article.dataset.url = entry.url;
-    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
+    article.innerHTML = `<div class="body"><button class="preview" type="button"><span>Preview not loaded</span><img hidden alt="" loading="lazy" decoding="async"></button><div><h2><a></a></h2><div class="meta"></div><div class="flags"><button class="memorize icon-button" type="button" disabled></button><button class="hide-topic icon-button" type="button" disabled></button></div><p class="state"></p></div></div><div class="actions"><button class="shots" type="button">Screenshots</button><a class="action">Open topic →</a></div>`;
     const title = article.querySelector('h2 a');
     title.textContent = entry.title; title.href = entry.url;
     const link = article.querySelector('.action'); link.href = entry.url;
@@ -146,6 +172,19 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
       article.querySelector('.meta').append(badge);
     }
     const card = { entry, element: article, state: 'idle', opening: false, imageCount: 0, preview: article.querySelector('.preview'), image: article.querySelector('img'), placeholder: article.querySelector('.preview span'), button: article.querySelector('.shots'), status: article.querySelector('.state'), previewUrl: null };
+    card.pendingFlags = new Set();
+    card.memorize = article.querySelector('.memorize'); card.hide = article.querySelector('.hide-topic');
+    setIconButton(card.memorize, 'bookmark', 'Memorize topic', false);
+    setIconButton(card.hide, 'hide', 'Hide topic', false);
+    const flagInput = () => ({ ...entry, imageUrl: card.previewUrl });
+    for (const [button, action] of [[card.memorize, value => store.toggleMemorized(value)], [card.hide, value => store.toggleHidden(value)]]) {
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        card.pendingFlags.add(button); button.disabled = true; $('.notice').textContent = '';
+        try { await action(flagInput()); if (card.element.hidden) $('.settings').focus({ preventScroll: true }); } catch (error) { report(error); }
+        finally { card.pendingFlags.delete(button); applyTopicState(); }
+      });
+    }
     card.image.onerror = () => { card.image.hidden = true; card.placeholder.hidden = false; card.placeholder.textContent = 'Preview unavailable'; };
     card.status.textContent = 'Preview loads as you scroll';
     card.button.setAttribute('aria-label', `Screenshots: ${entry.title}`);
@@ -182,10 +221,28 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   $('input').addEventListener('input', event => {
     generation++; queue.cancelAll();
     for (const card of cards.values()) { card.opening = false; card.button.disabled = card.preview.disabled = card.state === 'ready' && !card.imageCount; }
-    const value = event.target.value.trim().toLocaleLowerCase();
-    for (const card of cards.values()) card.element.hidden = !`${card.entry.title} ${card.entry.metadata.join(' ')}`.toLocaleLowerCase().includes(value);
-    scroll.scrollTop = 0; updateSummary(); watch();
+    scroll.scrollTop = 0; applyTopicState();
   });
+  function applyTopicState() {
+    const state = store.getSnapshot();
+    const value = ($('input').value || '').trim().toLocaleLowerCase();
+    for (const card of cards.values()) {
+      const hidden = state.hidden.has(card.entry.url); const memorized = state.memorized.has(card.entry.url);
+      card.element.classList.toggle('is-hidden', hidden);
+      card.element.hidden = (state.hideHiddenTopics && hidden) || !`${card.entry.title} ${card.entry.metadata.join(' ')}`.toLocaleLowerCase().includes(value);
+      setIconButton(card.memorize, 'bookmark', memorized ? 'Unmemorize topic' : 'Memorize topic', memorized);
+      setIconButton(card.hide, hidden ? 'show' : 'hide', hidden ? 'Show topic' : 'Hide topic', hidden);
+      card.memorize.disabled = !state.loaded || card.pendingFlags.has(card.memorize);
+      card.hide.disabled = !state.loaded || card.pendingFlags.has(card.hide);
+      if (card.element.hidden) queue.cancel(card.entry.url);
+    }
+    updateSummary(); watch();
+  }
+  const unsubscribeStore = store.subscribe(applyTopicState);
+  void store.ready().then(() => { storeSettled = true; applyTopicState(); }).catch(error => { storeSettled = true; report(error); watch(); });
+  const refreshStore = () => { void store.refresh().catch(report); };
+  window.addEventListener('focus', refreshStore);
+
   function open() {
     if (dialog.open) return;
     generation++;
@@ -195,10 +252,10 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
     document.documentElement.style.overflow = 'hidden';
     launcher.hidden = true; dialog.showModal();
     for (const card of cards.values()) if (card.previewUrl) { card.image.hidden = false; card.placeholder.hidden = true; card.image.src = card.previewUrl; }
-    updateSummary(); watch(); $('.original').focus({ preventScroll: true });
+    applyTopicState(); void store.refresh().catch(report); $('.original').focus({ preventScroll: true });
   }
   function restore() {
-    viewer.close(); generation++; observer?.disconnect(); queue.cancelAll();
+    settings.close(); viewer.close(); generation++; observer?.disconnect(); queue.cancelAll();
     for (const card of cards.values()) { card.opening = false; card.button.disabled = card.preview.disabled = card.state === 'ready' && !card.imageCount; card.image.removeAttribute('src'); }
     if (!saved) return;
     const previous = saved; saved = null;
@@ -215,6 +272,6 @@ export function createTopicList({ doc = document, base = location.href, loadTopi
   return { open, close,
     suspend() { resumeOpen = dialog.open; close(); },
     resume() { if (resumeOpen) open(); resumeOpen = false; },
-    destroy() { close(); queue.clearCache(); viewer.destroy(); host.remove(); },
+    destroy() { close(); unsubscribeStore(); window.removeEventListener('focus', refreshStore); settings.destroy(); queue.clearCache(); viewer.destroy(); host.remove(); },
   };
 }
