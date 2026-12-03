@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { createTopicView } from '../src/topicActions.js';
 import { createTopicStore } from '../src/topicStore.js';
+import { testDom } from '../testSupport/dom.js';
+import { createActressStore } from '../src/actressStore.js';
 import { memoryStorage } from '../testSupport/storage.js';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-test('topic view has four icon actions, persists flags and never shows settings', async () => {
+test('topic view has four icon actions, persists flags and omits settings in normal mode', async () => {
   const { window, document } = parseHTML('<html><head><title>Topic title</title></head><body><h1>Topic title</h1></body></html>');
   const globals = new Map(['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let topic;
@@ -42,4 +44,30 @@ test('topic view has four icon actions, persists flags and never shows settings'
     topic?.destroy();
     for (const [key, descriptor] of globals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
+});
+
+
+test('topic-only mode exposes full mobile settings with Support and can be disabled from the topic', async () => {
+  const env = testDom('<html><head><meta name="viewport" content="width=980"></head><body><h1>Topic</h1></body></html>'); let topic;
+  try {
+    const storage = memoryStorage(); const store = createTopicStore({ storage }); await store.setRunOnlyOnTopicPage(true);
+    topic = createTopicView({ store, url: 'https://pornolab.net/forum/viewtopic.php?t=123', getImages: () => [], settingsOptions: { actressStore: createActressStore({ storage }) } });
+    await tick(); const root = env.document.querySelector('#prnlb-mobile-topic-actions').shadowRoot;
+    assert.equal(root.querySelectorAll('.toolbar > button').length, 5);
+    const gear = root.querySelector('.settings'); assert.equal(gear.textContent, ''); assert.equal(gear.getAttribute('aria-label'), 'Settings');
+    gear.click(); await tick();
+    const settings = env.document.querySelector('#prnlb-mobile-settings').shadowRoot;
+    assert.equal(settings.querySelector('.settings-dialog').open, true);
+    assert.equal(settings.querySelector('.options-section').hidden, false);
+    assert.deepEqual([...settings.querySelectorAll('.support-wallet code')].map(node => node.textContent), ['bc1q7q0536ctrllvf7sp0ghlw2evwz75jn7x7nzc79', '0x87c7CB3d62Bc70A19638A01064B2028fB89E37BF']);
+    assert.equal(settings.querySelector('.support-section a').href, 'https://github.com/prnlb-browser');
+    assert.equal(settings.querySelector('.hidden-topics'), null);
+    assert.match(env.document.querySelector('meta').content, /width=device-width/);
+    const toggle = settings.querySelector('.topic-only-toggle'); assert.equal(toggle.checked, true);
+    toggle.checked = false; toggle.dispatchEvent(new env.window.Event('change')); await tick();
+    assert.equal(root.querySelector('.settings'), null);
+    assert.equal(env.document.querySelector('#prnlb-mobile-settings'), null);
+    assert.equal(env.document.querySelector('meta').content, 'width=980');
+    const fresh = createTopicStore({ storage }); await fresh.ready(); assert.equal(fresh.getSnapshot().runOnlyOnTopicPage, false);
+  } finally { topic?.destroy(); env.restore(); }
 });

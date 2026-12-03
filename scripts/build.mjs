@@ -30,7 +30,7 @@ const header = `// ==UserScript==
 // @connect      iafd.com
 // @noframes
 // ==/UserScript==`;
-const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'cast', 'topicData', 'share', 'icons', 'topicStore', 'actressStore', 'portrait', 'actressLookup', 'actressPanel', 'topicActions', 'listSettings', 'topicQueue', 'topicList', 'main'].map(async name => {
+const modules = await Promise.all(['extract', 'request', 'resolve', 'slide', 'viewport', 'carousel', 'cast', 'topicData', 'share', 'icons', 'topicStore', 'actressStore', 'portrait', 'actressLookup', 'actressPanel', 'mobileStyles', 'listSettings', 'settingsWindow', 'topicActions', 'topicQueue', 'topicList', 'main'].map(async name => {
   const source = await readFile(new URL(`src/${name}.js`, root), 'utf8');
   return source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 }));

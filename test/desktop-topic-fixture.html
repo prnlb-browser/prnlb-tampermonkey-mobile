@@ -19,6 +19,7 @@
 import { extractImages } from '../src/extract.js';
 import { createTopicView } from '../src/topicActions.js';
 import { createTopicStore } from '../src/topicStore.js';
+import { createActressStore } from '../src/actressStore.js';
 import { memoryStorage } from '../testSupport/storage.js';
 const post = document.querySelector('#post');
 const original = post.innerHTML;
@@ -29,7 +30,10 @@ checks.textContent = valid ? 'Browser extraction checks: PASS (4 unique first-po
 if (!valid) throw new Error('Fixture extraction failed');
 // This adapter exercises the real progressive slide lifecycle with local assets.
 // Production host parsing is separately covered by resolve.test.js.
-const topic = createTopicView({ url: 'https://pornolab.net/forum/viewtopic.php?t=1', getImages: () => extractImages(), store: createTopicStore({ storage: memoryStorage() }), viewerOptions: { resolve: (item, signal) => new Promise((resolve, reject) => {
+const fixtureStorage = memoryStorage();
+const fixtureStore = createTopicStore({ storage: fixtureStorage });
+await fixtureStore.setRunOnlyOnTopicPage(true);
+const topic = createTopicView({ settingsOptions: { actressStore: createActressStore({ storage: fixtureStorage }) }, url: 'https://pornolab.net/forum/viewtopic.php?t=1', getImages: () => extractImages(), store: fixtureStore, viewerOptions: { resolve: (item, signal) => new Promise((resolve, reject) => {
   const fail = document.querySelector('#fail-full').checked;
   const timer = setTimeout(() => {
     signal.removeEventListener('abort', cancel);

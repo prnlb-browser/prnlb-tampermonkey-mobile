@@ -13,6 +13,7 @@ export function managerStorage() {
 }
 const STORE_PREFIX = 'prnlb.mobile.';
 const HIDE_SETTING = `${STORE_PREFIX}hideHiddenTopics`;
+const TOPIC_ONLY_SETTING = `${STORE_PREFIX}runOnlyOnTopicPage`;
 
 function topicRecord(input, previous) {
   const url = topicPageUrl(input.url);
@@ -23,7 +24,7 @@ function topicRecord(input, previous) {
 
 /** Separate per-topic keys avoid overwriting unrelated topics changed in other tabs. */
 export function createTopicStore({ storage = managerStorage() } = {}) {
-  let snapshot = { hidden: new Map(), memorized: new Map(), hideHiddenTopics: true, loaded: false };
+  let snapshot = { hidden: new Map(), memorized: new Map(), hideHiddenTopics: true, runOnlyOnTopicPage: false, loaded: false };
   const listeners = new Set();
   let operations = Promise.resolve();
   let initial;
@@ -41,7 +42,7 @@ export function createTopicStore({ storage = managerStorage() } = {}) {
   async function read() {
     requireStorage();
     const keys = await storage.keys();
-    const next = { hidden: new Map(), memorized: new Map(), hideHiddenTopics: (await storage.get(HIDE_SETTING)) !== false, loaded: true };
+    const next = { hidden: new Map(), memorized: new Map(), hideHiddenTopics: (await storage.get(HIDE_SETTING)) !== false, runOnlyOnTopicPage: (await storage.get(TOPIC_ONLY_SETTING)) === true, loaded: true };
     await Promise.all(keys.filter(key => /^prnlb\.mobile\.(?:hidden|memorized)\.\d+$/.test(key)).map(async key => {
       const value = await storage.get(key);
       if (!value || typeof value !== 'object' || typeof value.url !== 'string' || !topicPageUrl(value.url)) return;
@@ -66,6 +67,7 @@ export function createTopicStore({ storage = managerStorage() } = {}) {
     refresh() { return queue(read); },
     toggleHidden(input) { return queue(() => writeToggle('hidden', input)); },
     toggleMemorized(input) { return queue(() => writeToggle('memorized', input)); },
+    setRunOnlyOnTopicPage(value) { return queue(async () => { requireStorage(); await storage.set(TOPIC_ONLY_SETTING, !!value); await read(); }); },
     setHideHiddenTopics(value) { return queue(async () => { requireStorage(); await storage.set(HIDE_SETTING, !!value); await read(); }); },
     remove(kind, url) { return queue(async () => {
       if (!['hidden', 'memorized'].includes(kind)) throw new Error('Unsupported topic flag');

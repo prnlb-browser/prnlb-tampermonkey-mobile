@@ -2,7 +2,7 @@
 
 A mobile-first userscript for browsing Pornolab topic lists and viewing topic images in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## Current release: actress catalogue (0.6.1)
+## Current release: topic-only mode and Support (0.7.0)
 
 On forum, tracker, and supported search-result pages, the script opens **Browse topics**, a dedicated full-screen mobile list. The original forum page stays available through **Original page**; tap **Browse topics** to reopen the reader. Pages without recognized topic-title rows stay unchanged.
 
@@ -14,11 +14,24 @@ On forum, tracker, and supported search-result pages, the script opens **Browse 
 - **Pagination:** actual page links from the same forum/search state appear below the cards; they navigate normally. The reader opens again on the destination page. Pagination isn't synthesized when the page doesn't expose suitable links.
 - **Empty/error handling:** distinguish no images, broken preview images, and a failed topic request. Retry failed topic requests or open the topic normally. A missing login/post isn't treated as an empty image gallery.
 
-The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; hidden/memorized flags and the hide-hidden setting persist through userscript-manager storage.
+The list temporarily uses a device-width viewport and locks background scrolling. Original page restores the forum's viewport/scroll state. Back/forward cache restores a reader that was open when you left. Compact/large view and the local filter last for this page session; hidden/memorized flags, hide-hidden and topic-only settings persist through userscript-manager storage.
+
+## Support and topic-only mode
+
+Open **Settings → Options** for the Support section, with the original extension's BTC/ETH addresses and the desktop-app link. Addresses are selectable text; no payment action is performed by the script.
+
+**Run Only on the Topic Page** is off by default. When enabled:
+
+- The active mobile topic list closes, cancels preview work, and restores the original forum page and viewport.
+- Forum, tracker and search pages are left unchanged on subsequent visits; no list UI or topic-preview requests start.
+- Topic pages gain an icon-only Settings button alongside screenshots, memorize, hide/show and share. It opens the full mobile settings, including Actresses and Memorized, with Options initially selected.
+- Disable the option from a topic's Settings to restore normal list behavior. The topic Settings icon then disappears. List tabs also refresh the preference on focus/Back.
+
+The preference persists in manager storage. The settings icon remains to the left of Original page in normal list mode. Topic-only mode is the exception that makes Settings accessible on a topic; ordinary topic pages retain the four action icons.
 
 ## Actress catalogue
 
-Open the list's settings icon and select **Actresses**. Settings now has Actresses, Memorized, and Options sections; the hidden-topics list stays removed.
+Open Settings from a list (or from a topic in topic-only mode) and select **Actresses**. Settings now has Actresses, Memorized, and Options sections; the hidden-topics list stays removed.
 
 - **Create/edit:** tap New or a catalogue portrait. Enter the primary name, alternate names (one per line or comma-separated), a picture URL, and favorite status. Save persists the record; Cancel discards the draft. Delete asks for confirmation. Duplicate primary/alternate names are rejected to prevent ambiguous matches.
 - **Search:** filter the catalogue by primary name or aliases. Favorites sort first. Each card has a star toggle and a search icon that opens Pornolab's tracker with the actress name.
@@ -33,8 +46,8 @@ Lookup parsers follow the original extension's Boobpedia API and IAFD markup. Th
 ## Hide, show, memorize, and settings
 
 - **Topic list:** each card has icon-only bookmark and hide/show buttons. Bookmark toggles membership in Memorized topics; a pressed purple icon marks saved topics. The hide icon marks a topic hidden; hidden cards disappear by default. When hidden cards are visible, the eye icon restores them.
-- **Settings:** the icon immediately left of Original page opens settings. It appears only on the topic list. In Options, turn off **Hide hidden topics** to reveal marked cards. The Memorized section lists saved topics; follow a title or remove a bookmark there. To restore a hidden topic, turn off Hide hidden topics and use the eye icon on its card.
-- **Topic page:** the bottom-left screenshot launcher is replaced by four 48px icon buttons: screenshots, memorize, hide/show, and share. There is no settings button on topics. Hiding marks the topic for exclusion from lists; it does not remove the currently open post.
+- **Settings:** the icon immediately left of Original page opens settings. In normal mode it appears only on the topic list; topic-only mode adds a settings icon on topics instead. In Options, turn off **Hide hidden topics** to reveal marked cards. The Memorized section lists saved topics; follow a title or remove a bookmark there. To restore a hidden topic, turn off Hide hidden topics and use the eye icon on its card.
+- **Topic page:** the bottom-left screenshot launcher is replaced by four 48px icon buttons: screenshots, memorize, hide/show, and share. A fifth settings icon appears on topics when Run Only on the Topic Page is enabled. Hiding marks the topic for exclusion from lists; it does not remove the currently open post.
 - **Share:** the share icon on topic pages and list cards opens the native share sheet when available. It shares only the canonical topic URL, without reply/page/session parameters. If native sharing is unavailable or blocked, it copies the link; if clipboard access is also blocked, a dialog provides a selectable link. Cancelling the share sheet does not copy anything. No additional script permissions are needed. See [Web Share API behavior](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share).
 - **Persistence:** topic flags are keyed by topic ID, so page/reply links share the same state. Titles and the original post-image URL are stored with collection entries. No images are uploaded or stored as files. New list pages and returning to a tab refresh state. Storage belongs to this userscript in this browser/profile; it is separate from the original desktop extension's storage.
 - **Failure handling:** flags stay unchanged if a write fails. An accessible message explains the failure. If storage grants are unavailable, screenshot previews continue working while save/hide controls stay disabled.
@@ -75,17 +88,19 @@ Host parsers follow the original extension's URL patterns. They are covered by s
 - `src/icons.js`: shared SVG screenshots/bookmark/visibility/settings icons with accessible names and pressed states.
 - `src/topicStore.js`: manager storage adapter, serialized mutations, independent per-topic hidden/memorized keys, persistent hide-hidden preference, and collection metadata.
 - `src/topicActions.js`: four-icon topic toolbar and its scaling, state updates, and carousel entry point.
-- `src/listSettings.js`: list-only settings dialog, hidden-topic visibility checkbox, memorized-topic management, and actress catalogue integration.
+- `src/mobileStyles.js`: shared mobile list/settings layout styles.
+- `src/settingsWindow.js`: standalone topic settings with viewport/scroll lifecycle handling.
+- `src/listSettings.js`: shared settings dialog, Support, topic-only preference, hidden-topic visibility checkbox, memorized-topic management, and actress catalogue integration.
 - `src/cast.js`: line-preserving first-post Cast extraction, name splitting, Unicode boundary matching, and alias lookup.
 - `src/actressStore.js`: per-actress manager storage, normalized aliases, portrait validation, favorites, and the highlight preference.
 - `src/actressLookup.js`: cancellable Boobpedia API and IAFD HTML lookup with provider URL checks.
 - `src/portrait.js`: raster-only portrait caching with size limits and cancellation.
 - `src/actressPanel.js`: responsive catalogue, search/favorites, editor, lookup review, and portrait controls.
-- `src/main.js`: HTTPS Pornolab topic/list guards, launcher mounting, and page lifecycle cleanup.
+- `src/main.js`: HTTPS Pornolab topic/list bootstrap, preference gating before list mounting, live mode changes, and page lifecycle cleanup.
 - `scripts/build.mjs`: dependency-free build that combines the source modules into `dist/prnlb-mobile.user.js`, including userscript metadata. Edit source files and rebuild; do not edit the generated userscript.
 - `test/`: extraction regression tests and a synthetic browser fixture, with no live forum content.
 
-Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script runs only on HTTPS Pornolab topic, forum, tracker, and search pages. Image-host requests start only after opening the carousel. There is at most one active image-host page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. Hidden/memorized topic records and the hide-hidden preference persist in manager storage; fetched topic responses remain in this page’s bounded memory cache. Topic-list requests use same-origin `fetch` with the existing forum session. The script opens a source tab only when the user taps the source link.
+Version 0.2.0 adds `GM_xmlhttpRequest` and `GM.xmlHttpRequest` grants and `@connect` entries for `fastpic.org`, `imgbox.com`, `picshick.com`, and `turboimagehost.com`. The script runs only on HTTPS Pornolab topic, forum, tracker, and search pages. Image-host requests start only after opening the carousel. There is at most one active image-host page request, and Fastpic is limited to three sequential requests per slide visit. Existing image URLs load through browser image elements. Hidden/memorized topic records and viewer preferences persist in manager storage; fetched topic responses remain in this page’s bounded memory cache. Topic-list requests use same-origin `fetch` with the existing forum session. The script opens a source tab only when the user taps the source link.
 
 The manager adapter follows [Tampermonkey's API documentation](https://www.tampermonkey.net/documentation.php) and [Safari Userscripts' release API documentation](https://github.com/quoid/userscripts/tree/release/4.x.x#api). The content injection setting allows privileged APIs in Safari Userscripts. If the API or host permission is missing, directly convertible URLs still work; page-based resolution retains the preview.
 
@@ -101,7 +116,7 @@ Use narrow host matches, unique request IDs, validated URL/result data, bounded 
 2. **Direct/full-size image resolution (implemented in 0.2.0; mobile/live-host validation pending):** resolver interface, supported-host URL parsing, cross-origin request adapter where needed, progressive updates, cancellation, and thumbnail fallback. Add hosts one at a time and verify their actual markup.
 3. **Rendered image-host helpers:** temporary-tab job coordination, helper injection on approved hosts, deadlines/cleanup, human-check fallback, and Android/iOS device testing. This phase will introduce tab-management grants and host-page injection matches in addition to the HTTP/storage grants already used.
 4. **Topic-list previews (implemented in 0.3.0; live/mobile validation pending):** forum/tracker/search extraction, compact mobile rows and image-first cards, local filtering, pagination, lazy loading, bounded concurrency, caching, retries, and a carousel entry point per topic.
-5. **Preferences and parity (partially implemented in 0.4.0):** hidden/memorized topics, persistent hide-hidden settings, collection management, and four-icon topic actions are implemented. The actress catalogue, aliases, portraits, favorites, provider lookup, Cast links, and highlight preference are implemented in 0.6.0. Further desktop parity remains future work.
+5. **Preferences and parity (partially implemented in 0.4.0):** hidden/memorized topics, persistent hide-hidden settings, collection management, and four-icon topic actions are implemented. The actress catalogue, aliases, portraits, favorites, provider lookup, Cast links, and highlight preference are implemented in 0.6.0. Support and the Run Only on the Topic Page preference are implemented in 0.7.0. Further desktop parity remains future work.
 
 ## Build and check
 
@@ -158,6 +173,11 @@ The list fixture supports settings, topic flags, synthetic actresses/Cast matche
 
 Manual checks before release:
 
+- In Options, verify Support addresses/link match the desktop extension and wrap within a narrow screen.
+- Enable Run Only on the Topic Page on a list and confirm immediate restoration, cancellation, and no list modifications/preview requests after reload or navigation.
+- Open a topic in that mode, verify the settings icon and mobile Settings layout, then disable the preference and confirm the gear disappears and normal lists return.
+- Verify returning to a list tab after changing the mode in another tab refreshes the preference before resuming the reader.
+
 - In Settings → Actresses, create/edit/delete a record, add aliases, mark a favorite, filter by alias, and open its Pornolab search. Reload the installed script to verify persistence.
 - Tap existing/unknown Cast names on topic cards and verify the right editor/draft, silver/gold styling, favorite precedence, and the highlight switch in Options.
 - Verify provider lookup results remain unsaved until Save, aliases merge, direct/paged/blocked provider responses behave clearly, and closing the editor aborts outstanding work. Use the source/search link for human checks.
@@ -175,7 +195,7 @@ Manual checks before release:
 - Open a topic's screenshots from its preview and button, then close and verify list scroll/focus restoration. Original page and Browse topics must restore the right viewport and scroll position.
 - Scroll rapidly, filter while requests are active, and close the reader while a topic loads. Returning must resume correctly without stale results or stuck buttons.
 - On topic pages and list cards, test sharing the correct topic link, cancelling the sheet, and clipboard/manual fallback when sharing is blocked.
-- Verify settings is icon-only immediately left of Original page and absent from the topic toolbar. All icon controls have accessible labels and at least 46px touch targets.
+- Verify settings is icon-only immediately left of Original page, absent from ordinary topic toolbars, and available on topic toolbars in topic-only mode. All icon controls have accessible labels and at least 46px touch targets.
 - Hide a card, reveal hidden topics in Settings, and restore it with its eye icon. Settings should not contain a hidden-topics collection.
 - Memorize from a list and from a topic, reload/navigate, and check the pressed state and stored title/original preview in Settings. Remove a memorized entry and verify its card icon updates.
 - Deny a storage write and verify no success state is shown. Return from another tab and verify saved/hidden state refreshes.
