@@ -91,3 +91,33 @@ test('generic linked direct images need no privileged request API', async () => 
   assert.equal(await resolveFullImage(item('https://images.example/full.avif?token=abc'), signal()), 'https://images.example/full.avif?token=abc');
   assert.equal(await resolveFullImage(item('https://images.example/embedded.jpg', 'https://images.example/embedded.jpg'), signal()), null);
 });
+
+
+test('unsigned Fastpic big links obtain a signed URL using the source extension', async () => {
+  const source = 'https://i129.fastpic.org/big/2026/1202/cc/_example.jpg';
+  const preview = 'https://i129.fastpic.org/thumb/2026/1202/cc/_example.jpeg';
+  const signed = source + '?md5=signed&expires=9999999999';
+  const calls = [];
+  const result = await resolveFullImage(item(source, preview), signal(), { load: async page => {
+    calls.push(page);
+    return { url: page, html: `<script>loading_img="${signed.replace('&', '&amp;')}";</script>` };
+  } });
+  assert.equal(result, signed);
+  assert.deepEqual(calls, ['https://fastpic.org/view/129/2026/1202/_example.jpg.html']);
+});
+
+test('Fastpic big links retain their original URL when view-page resolution fails', async () => {
+  const source = 'https://i129.fastpic.org/big/2026/1202/cc/example.jpg';
+  for (const load of [async () => { throw new Error('blocked'); }, async url => ({ url, html: '<p>No image</p>' })]) {
+    assert.equal(await resolveFullImage(item(source), signal(), { load }), source);
+  }
+  const controller = new AbortController();
+  await assert.rejects(resolveFullImage(item(source), controller.signal, { load: async () => {
+    controller.abort(); throw new Error('cancelled');
+  } }), { name: 'AbortError' });
+});
+
+test('signed Fastpic image links remain direct and need no page request', async () => {
+  const source = 'https://i129.fastpic.org/big/2026/1202/cc/example.jpg?md5=signed&expires=9999999999';
+  assert.equal(await resolveFullImage(item(source), signal(), { load: () => { throw new Error('must not fetch'); } }), source);
+});

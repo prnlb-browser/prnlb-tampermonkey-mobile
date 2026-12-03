@@ -112,12 +112,16 @@ export async function resolveFullImage(item, signal, { load = requestHtml } = {}
   const source = imageUrl(item.sourceUrl);
   // Prefer a direct full-size source over deriving a URL from its thumbnail.
   const sourceDirect = directImageUrl(item.sourceUrl);
-  if (sourceDirect) return sourceDirect;
+  // Unsigned Fastpic /big/ links can 404 even while their view page works.
+  // Resolve them like the extension; use the original URL only as a fallback.
+  const needsFastpicPage = url => url && hostType(url) === 'fastpic' && !new URL(url).searchParams.get('md5');
+  if (sourceDirect && !needsFastpicPage(sourceDirect)) return sourceDirect;
   if (source && !hostType(source.href) && source.href !== imageUrl(item.previewUrl)?.href && /\.(?:jpe?g|png|gif|webp|avif|bmp)$/i.test(source.pathname)) return source.href;
   const previewDirect = directImageUrl(item.previewUrl);
-  if (previewDirect) return previewDirect;
+  if (previewDirect && !needsFastpicPage(previewDirect)) return previewDirect;
   let page = pageFor(item.sourceUrl) || pageFor(item.previewUrl);
-  if (!page) return null;
+  const fallback = sourceDirect || previewDirect || null;
+  if (!page) return fallback;
   const type = hostType(page);
   const visited = new Set();
   try {
@@ -140,5 +144,5 @@ export async function resolveFullImage(item, signal, { load = requestHtml } = {}
     if (signal?.aborted || error?.name === 'AbortError') throw abortError();
     // Permission denial, bot checks, network failures, and changed markup use previews.
   }
-  return null;
+  return fallback;
 }

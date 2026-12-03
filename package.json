@@ -1,6 +1,6 @@
 {
   "name": "prnlb-tampermonkey-mobile",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "description": "Mobile-first Pornolab topic image userscript",
