@@ -2,7 +2,7 @@
 
 A mobile-first userscript for browsing Pornolab topic lists and viewing topic images in Firefox on Android and Safari on iPhone/iPad. One installed userscript, no server or extension build required on the phone.
 
-## Current release: topic-only mode and Support (0.7.0)
+## Current release: earlier Safari startup (0.7.1)
 
 On forum, tracker, and supported search-result pages, the script opens **Browse topics**, a dedicated full-screen mobile list. The original forum page stays available through **Original page**; tap **Browse topics** to reopen the reader. Pages without recognized topic-title rows stay unchanged.
 
@@ -143,15 +143,31 @@ If you later host the generated `.user.js` file at a direct HTTPS URL, opening t
 
 ## Safari on iPhone/iPad: install and enable
 
-Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/quoid/userscripts). The script supports both managers through a request adapter; real-device validation is still required. Approve image-host access if the manager requests it.
+Use either Tampermonkey for Safari or the [Userscripts app](https://github.com/quoid/userscripts). The script supports both managers through request and storage adapters; real-device validation is still required. Use Safari/iOS/iPadOS 15.4 or newer: the viewer requires native `<dialog>` support. Approve image-host access if the manager requests it.
 
 ### With Userscripts
 
 1. Install Userscripts from the App Store and open the app. Choose its scripts directory/save location.
 2. Copy `dist/prnlb-mobile.user.js` into that directory using Files/iCloud Drive. Keep the `.user.js` extension.
 3. In iOS Settings, find Safari > Extensions (on newer iOS versions: Apps > Safari > Extensions) and enable Userscripts.
-4. Open Pornolab in Safari. Through Safari's page/extension menu, allow Userscripts access to this website and check that **PRNLB Mobile Viewer** is enabled.
+4. Open Pornolab in Safari. Through Safari's page/extension menu, allow Userscripts access to this website and check that **PRNLB Mobile Viewer** is enabled. For cross-site image resolution and actress lookup, also allow access to the image/provider websites; Userscripts recommends **Always Allow → All Websites**. The script itself still runs only on the four Pornolab page patterns in its metadata.
 5. Open the Userscripts extension popup once after replacing the file so it reloads the scripts directory. Reload the topic and tap the screenshots icon.
+
+### Userscripts compatibility audit
+
+Checked against the project's [App Store release API documentation](https://github.com/quoid/userscripts/tree/release/4.x.x#api) and [API implementation](https://github.com/quoid/userscripts/blob/release/4.x.x/src/ext/content-scripts/api.js). This is a source/API review with automated regression checks, not an iPhone/iPad Safari test.
+
+| Area | Compatibility |
+| --- | --- |
+| Installation/injection | One self-contained file; supported `@match`, `@run-at document-end`, `@noframes`, and `@inject-into content`. Content context is required for Userscripts' privileged APIs. |
+| Saved topics, actresses and options | Uses supported asynchronous `GM.getValue`, `GM.setValue`, `GM.deleteValue`, and `GM.listValues`. Stored records are JSON-compatible, including cached portraits as data URL strings. |
+| Cross-site requests | Supports `GM_xmlhttpRequest` callback/abort handles and `GM.xmlHttpRequest` promises. Accepts Userscripts' `responseURL` as well as Tampermonkey's `finalUrl`. |
+| Portrait caching | Requests `responseType: blob`; Userscripts reconstructs the response as a Blob. The script validates the image bytes before saving a data URL. |
+| Browser UI | Requires Safari 15.4+ for native dialogs; older Safari versions supported by the Userscripts app itself are insufficient. See [WebKit's Safari 15.4 feature notes](https://webkit.org/blog/12445/new-webkit-features-in-safari-15-4/). |
+| Sharing | Tries the native share sheet, then clipboard, then a selectable-link prompt. The result depends on Safari permissions and user activation in the extension context. |
+| Host permissions | Tampermonkey's `@connect` declarations are not a substitute for Safari's Userscripts website-access settings. Allow Pornolab and the external hosts used by the feature. |
+
+No manager-specific runtime change was needed during this audit. Before claiming device validation, test list loading with a logged-in session, carousel opening/closing and rotation, persistence after reloading, IAFD portrait caching, a page-based full-size resolver, and sharing in Safari with Userscripts enabled. Host challenges and the planned rendered-page helper remain limitations in either manager.
 
 ### With Tampermonkey
 
@@ -159,7 +175,24 @@ Enable Tampermonkey in Safari's extension settings, grant access to Pornolab, an
 
 Firefox on iPhone/iPad does not support this Firefox add-on installation path; use Safari there. See [Mozilla's iOS add-on documentation](https://support.mozilla.org/en-US/kb/add-ons-firefox-ios).
 
+## Troubleshooting
+
+### Script is visible in All Userscripts but does not appear for the current page
+
+Check the **complete URL from the iPad’s Safari address bar**. The script currently matches only these paths on `https://pornolab.net`:
+
+- `/forum/viewtopic.php…`
+- `/forum/viewforum.php…`
+- `/forum/tracker.php…`
+- `/forum/search.php…`
+
+The home page (`https://pornolab.net/`), HTTP URLs, `www.pornolab.net`, and other domains do not match. Open a supported topic or topic-list page, then check the Userscripts popup for that page. **All Userscripts** confirms that the file was discovered; it does not confirm that it matches the current page.
+
+When reporting this issue, please copy the **complete URL from the iPad’s Safari address bar** and paste it into the report so the page match can be checked. Remove any private or session-related query parameters before sharing.
+
 ## Upgrading
+
+Version 0.7.1 changes injection timing to `document-end`. Userscripts waits for `document.readyState === "complete"` with `document-idle`, which can delay the interface while images, frames, or other page resources are still loading. `document-end` starts after the HTML is parsed (`DOMContentLoaded`) and does not wait for those resources. Replace the full generated file, open the Userscripts popup and let it finish loading, then reload a supported topic/list page. The forum home page itself is not a viewer page.
 
 Rebuild and replace the complete installed userscript with `dist/prnlb-mobile.user.js`, including the metadata header. Version 0.2.0 introduced request grants and image-host connection permissions; 0.3.0 adds forum/tracker/search `@match` entries. Version 0.4.0 adds manager get/set/delete/list storage grants. Version 0.6.0 adds `boobpedia.com` and `iafd.com` connection permissions for actress lookup and portraits. Replace the complete metadata header too, and accept the new grants when prompted. Keep only one enabled copy. If a supported slide stays at Preview only, confirm the new header was installed and host access is allowed. An image-host page requiring JavaScript or a CAPTCHA will still need the later helper-tab phase.
 

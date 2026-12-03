@@ -10,7 +10,7 @@ const header = `// ==UserScript==
 // @match        https://pornolab.net/forum/viewforum.php*
 // @match        https://pornolab.net/forum/tracker.php*
 // @match        https://pornolab.net/forum/search.php*
-// @run-at       document-idle
+// @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
