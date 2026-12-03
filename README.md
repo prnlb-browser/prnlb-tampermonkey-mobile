@@ -39,14 +39,16 @@ Captured in Firefox on an Android emulator.
 
 ## Get the script
 
-The installable file is **`prnlb-mobile.user.js`**. To generate it, run these commands on a computer with Node.js 20 or newer from the project folder:
+Download the latest version of **`prnlb-mobile.user.js`** from [GitHub Releases](https://github.com/prnlb-browser/prnlb-tampermonkey-mobile/releases/).
+
+To build the script yourself, run these commands on a computer with Node.js 20 or newer from the project folder:
 
 ```sh
 npm ci
 npm run build
 ```
 
-Transfer **`dist/prnlb-mobile.user.js`** to your phone or tablet, then follow the installation steps below. Keep the complete file, including its header. There is no published download or automatic-update URL configured yet.
+Transfer the downloaded file (or **`dist/prnlb-mobile.user.js`** if you built it yourself) to your phone or tablet, then follow the installation steps below. Keep the complete file, including its header.
 
 ## Install on iPhone / iPad (Safari)
 
@@ -138,20 +140,18 @@ ETH — `0x87c7CB3d62Bc70A19638A01064B2028fB89E37BF`
 
 Для настольных браузеров доступно [расширение PRNLB Viewer](https://github.com/prnlb-browser/prnlb-extension). Больше возможностей есть в [PRNLB Browser](https://github.com/prnlb-browser).
 
-### Скриншоты
-
-Скриншоты сделаны в Firefox на эмуляторе Android и доступны в разделе [Screenshots](#screenshots): мобильный список тем, панель инструментов темы и карусель скриншотов.
-
 ### Получение скрипта
 
-Устанавливаемый файл — **`prnlb-mobile.user.js`**. Чтобы создать его, выполните следующие команды в папке проекта на компьютере с Node.js 20 или новее:
+Скачайте последнюю версию **`prnlb-mobile.user.js`** со [страницы релизов на GitHub](https://github.com/prnlb-browser/prnlb-tampermonkey-mobile/releases/).
+
+Чтобы собрать скрипт самостоятельно, выполните следующие команды в папке проекта на компьютере с Node.js 20 или новее:
 
 ```sh
 npm ci
 npm run build
 ```
 
-Перенесите **`dist/prnlb-mobile.user.js`** на телефон или планшет и следуйте инструкции ниже. Сохраните файл целиком, включая заголовок. Опубликованной ссылки для скачивания и настроенного URL автоматического обновления пока нет.
+Перенесите скачанный файл (или **`dist/prnlb-mobile.user.js`**, если собрали его самостоятельно) на телефон или планшет и следуйте инструкции ниже. Сохраните файл целиком, включая заголовок.
 
 ### Установка на iPhone / iPad (Safari)
 
