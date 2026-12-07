@@ -1,4 +1,6 @@
-# PRNLB Mobile Viewer — Pornolab previews for Safari and Firefox
+# PRNLB Mobile Viewer — Pornolab на мобильном: Android и iPhone
+
+**Порнолаб на мобилке с удобными превью и свайпами.** PRNLB Mobile Viewer — пользовательский скрипт для просмотра Pornolab на телефоне и планшете: мобильные карточки тем, полноэкранные скриншоты, сохранение и скрытие тем. Работает в **Firefox на Android** через Tampermonkey и в **Safari на iPhone/iPad** через Userscripts. [Инструкция на русском](#prnlb-mobile-viewer-русский).
 
 Browse Pornolab comfortably on your phone or tablet. PRNLB Mobile Viewer turns topic lists into readable mobile cards and opens topic screenshots in a full-screen, swipeable carousel.
 
@@ -120,7 +122,7 @@ ETH — `0x87c7CB3d62Bc70A19638A01064B2028fB89E37BF`
 
 ## PRNLB Mobile Viewer (Русский)
 
-### Pornolab: предпросмотр тем и скриншотов в Safari и Firefox
+### Pornolab на мобильном — просмотр тем и скриншотов на телефоне
 
 Просматривайте Pornolab (Порнолаб) с удобством на телефоне или планшете. PRNLB Mobile Viewer превращает списки тем в удобные мобильные карточки и открывает скриншоты темы в полноэкранной карусели с перелистыванием свайпами.
 
@@ -176,6 +178,16 @@ npm run build
 5. Перезагрузите тему или список тем Pornolab. Мобильный просмотрщик автоматически включится на поддерживаемых страницах.
 
 Эта инструкция относится к Firefox на Android. Для iPhone/iPad используйте инструкцию для Safari выше.
+
+### Частые вопросы о Порнолабе на телефоне
+
+#### Как удобно смотреть Порнолаб на мобилке?
+
+Установите PRNLB Mobile Viewer по инструкции для [Android](#установка-на-android-firefox) или [iPhone/iPad](#установка-на-iphone--ipad-safari), затем откройте список тем или отдельную тему Pornolab. Скрипт добавит карточки с превью и просмотр скриншотов свайпами. Можно сохранять интересные темы и скрывать ненужные.
+
+#### Это отдельное приложение или мобильная версия Pornolab?
+
+PRNLB Mobile Viewer — пользовательский скрипт, который меняет отображение страниц `pornolab.net` в браузере. Это неофициальный проект, а не отдельное приложение или официальный мобильный сайт Порнолаба. Для работы нужен менеджер скриптов: Tampermonkey в Firefox на Android или Userscripts в Safari на iPhone/iPad.
 
 ### Как пользоваться
 
